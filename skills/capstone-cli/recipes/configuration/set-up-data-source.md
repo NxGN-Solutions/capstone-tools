@@ -136,7 +136,8 @@ A SQL Server or PostgreSQL source can also feed narrative text: set
 `narrativeDataFeeds` on the narrative with `cap model narratives save`. The query
 returns `OrgNodeId`, `TimePeriod` and `Text`, one row per site and period, and a
 narrative can have only one feed per data source (see the narrative definition
-payload in the model building reference).
+payload in the model building reference, and the
+[Create Narrative recipe](create-narrative.md) for the steps).
 
 ---
 

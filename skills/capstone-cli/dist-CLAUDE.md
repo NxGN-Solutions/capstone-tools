@@ -227,6 +227,8 @@ cap model inputs|calculations delete --ids <id>,<id>   # several in one operatio
 cap <domain> <entity> download-excel --output file.xlsx
 cap <domain> <entity> upload-excel file.xlsx
 cap <domain> <entity> upload-status <upload-id>   # async uploads, after an upload-excel timeout (exit 5)
+cap model inputs|calculations lint --file input.json   # what save would reject, without saving (exit 2)
+cap model inputs|calculations impact <id>              # values held and what uses it; run before an interval change
 ```
 
 ## Machine Contracts And Workflows
@@ -283,7 +285,7 @@ cap workflows show backup-restore --json
 Before creating or changing inputs and calculations, read **Modelling Rules**
 and **Engine Evaluation Order** in `reference/model-building.md`. They cover:
 - the calculation data interval and phase;
-- input interval changes, which delete captured values;
+- input interval changes, which delete every captured value (locked and approved too) and the values calculated from them;
 - fixed values (Average, Roll Down, at the interval the value changes; Year by default);
 - org nodes as reporting units, with measurement points as metrics and never org nodes;
 - `DIV(n, d, null)`;
@@ -361,6 +363,9 @@ For standard workflows, **read the recipe first** from `docs/recipes/`. Recipes 
 | Generate written summary | `docs/recipes/reporting/generate-narrative.md` |
 | Create a metric | `docs/recipes/configuration/create-metric.md` |
 | Create a calculation | `docs/recipes/configuration/create-calculation.md` |
+| Create a narrative | `docs/recipes/configuration/create-narrative.md` |
+| Link metrics to framework items | `docs/recipes/configuration/map-metrics-to-frameworks.md` |
+| Set site overrides or exclusions | `docs/recipes/configuration/set-site-overrides-and-exclusions.md` |
 | Create a widget | `docs/recipes/configuration/create-widget-template.md` |
 | Style/customize an Info Card | `docs/recipes/configuration/configure-info-card-styles.md` |
 | Show a KPI as a gauge against its ranges | `docs/recipes/configuration/configure-gauge-styles.md` |

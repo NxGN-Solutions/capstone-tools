@@ -152,7 +152,7 @@ cap reporting dashboards get-data <dashboard-template-id> \
 | Flag | Description |
 |------|-------------|
 | `--layout-node <id>` | Check only a specific section (get the node ID from `dashboard-templates get`) |
-| `--scope peers` | Include only sibling widgets (default: `descendants` = all children) |
+| `--scope peers` | Include the layout node's widgets and its sibling sections' widgets, without their subsections (default: `descendants` = the layout node and everything under it) |
 
 **Example — verify a specific tab on a tabbed dashboard:**
 ```bash

@@ -596,8 +596,8 @@ The template decides what the summary reads (`scope`):
 
 | `scope` | Reads |
 |---|---|
-| `Descendants` (id 1) | The widgets in the section where it is placed, and every section under it |
-| `Peers` (id 0) | The widgets beside it in its section, without the sections under it |
+| `Descendants` (id 1) | The widgets in the section where it is placed, and every section under it. Alone in a section with no subsections it reads nothing |
+| `Peers` (id 0) | The widgets in its section and in the sections beside it (same parent), without the sections under those. Placed directly on a tab it reads only the widgets placed directly on the tabs |
 | `PickedMetrics` (id 2) | The metrics in its `dataItems`, wherever it is placed |
 
 `leaveOutWidgetTypes` drops whole widget types from a section scope (text blocks often repeat values already in the cards). The template also sets its title, subtitle and footnote, at most how many insights (`maxInsights`, 1–8), which kinds (`insightTypes`) and their order (`insightOrder`).
@@ -701,6 +701,8 @@ DashboardTemplateSaveRequest (DashboardTemplateDTO):
     FontFamily: EnumDTO?          ← Theme, Sans, Serif, Mono, Nunito, Roboto, Poppins, Arial
     FontWeight: EnumDTO?          ← Default, Normal, Medium, Semibold, Bold
     FontSize: DashboardLayoutStructuredLengthDTO?   ← 8–96 px/rem
+    PagePadding: DashboardLayoutStructuredLengthDTO?   ← space between the app frame and the page; null = standard frame
+    HeaderPlacement: EnumDTO?      ← Default (inset), FullWidth (edge to edge, ignores page padding)
     ContentPadding: DashboardLayoutStructuredLengthDTO?
     ContentWidth: EnumDTO?         ← Default, FullWidth, Constrained, Wide
     ContentAlignment: EnumDTO?     ← Default, Start, Center, Stretch
@@ -787,6 +789,7 @@ cap reporting dashboards header <dashboard-template-id> --org-node <id> --period
 | `style.fontFamily` | The region and every word in the bar and its buttons | Inherited |
 | `bar.backgroundColor` | The bar behind the filter buttons | Toolbar grey |
 | `bar.borderColor`, `bar.borderWidth` | The line under the bar (single-value width, border-width bounds; 0 hides it) | 1px grey line |
+| `bar.padding` | Space inside the bar around the filter buttons, per side (padding bounds); it adds to `spacing.padding`. Left 0 here and in `spacing.padding` lines the first button up with the header | 8px top and bottom, 12px at the sides |
 | `controls.backgroundColor`, `controls.borderColor` | The filter buttons (site, period, interval, switches) | White, grey outline |
 | `controls.foregroundColor` | Every word and icon in the filter buttons | Default text colors |
 | `spacing.padding`, `spacing.margin` | Space around the bar | 1rem 1.5rem padding |

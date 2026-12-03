@@ -26,6 +26,7 @@ Capstone is a **data management platform** for organizations that need to consol
 | Narrative disclosure, text KPI, commentary | Narrative | `model narratives` | Text-based disclosure definition |
 | Narrative category, text metadata | Narrative Attribute Type | `model narrative-attribute-types` | Custom attributes for narratives |
 | Location-specific narrative rule | Narrative Override | `model narrative-overrides` | Per-org capture and validation flags |
+| Not applicable at a site, hide at a location | Exclusion | `model metric-org-node-exclusions`, `model narrative-org-node-exclusions` | Hidden at that org node only; values kept |
 | Category, type, topic | Discipline | `masterdata disciplines` | E.g., Environmental, Social, Governance |
 | Reporting standard, disclosure framework | Framework | `masterdata frameworks` | GRI, SASB, CDP, TCFD, etc. |
 | Unit, measurement, UoM | Unit of Measure | `masterdata units` | kWh, tonnes CO2e, litres, count |
@@ -46,7 +47,7 @@ Capstone is a **data management platform** for organizations that need to consol
 | Account, person, login | User | `security users` | System user with permissions |
 | Organization, company, client | Tenant | `auth tenants` | Isolated data environment |
 | Language, translation | Localisation | `auth languages` | Multi-language support |
-| Override, exception, location-specific | Metric Override | `model *-overrides` | Per-location customization |
+| Override, exception, location-specific | Metric Override | `model input-overrides`, `model calculation-overrides` | Unit, precision and bands (inputs also the two capture flags) at one org node only; never the formula |
 | Custom field, metadata, tag | Attribute Type | `* *-attribute-types` | Custom attributes for entities |
 | Metric-to-framework link, standard mapping | Metric Framework Node | `model metric-framework-nodes` | Links metrics to reporting frameworks |
 
@@ -107,7 +108,7 @@ free-text stderr. Run `cap schema --json` for the live contract.
 
 **Model structure:**
 ```bash
-cap model metrics list --json          # All metrics (inputs + calculations)
+cap model metrics list --json          # Inputs + calculations, first 50 (--limit up to 1000, --offset)
 cap model inputs list --json           # Input metrics only
 cap model calculations list --json     # Calculated metrics only
 cap model narratives list --json       # Text narrative definitions
@@ -175,7 +176,7 @@ Read the Modelling Rules and Engine Evaluation Order in [reference/model-buildin
 
 - The engine aggregates inputs over time, then evaluates Before Aggregations calculations at each org node for their own data interval only, then rolls everything up and evaluates After Aggregations calculations at every node and interval. A formula never mixes intervals.
 - Set a Before Aggregations calculation's data interval to the cadence of its inputs. Ratios, percentages, target achievement and period-over-period changes are After Aggregations.
-- Changing an input's data interval deletes all its captured values.
+- Changing an input's data interval deletes all its captured values, locked and approved included, and the values calculated from them. Run `cap model inputs impact <id>` first.
 - Org nodes are reporting units: the whole model is evaluated at each one. Measurement points (stations, boreholes, meters) are metrics on their org node, never org nodes.
 - Fixed values (targets, limits, factors, rates) are inputs with Average time aggregation and Roll Down, captured at the root. Their data interval is the interval at which the value changes, Year by default.
 - Use `DIV(n, d, null)` so a period without data stays blank instead of zero.
@@ -199,6 +200,8 @@ For standard tasks, use recipes. They encode best practices and reduce errors.
 | "Compare Site A vs Site B..." | Recipe: compare-operations |
 | "What's trending with..." | Recipe: find-trends |
 | "Create a metric for..." | Recipe: create-metric |
+| "Add a narrative / commentary for..." | Recipe: create-narrative |
+| "Use gallons at Site B", "doesn't apply at our offices" | Recipe: set-site-overrides-and-exclusions |
 | "Enter this month's data..." | Recipe: enter-data |
 | "Style/customize an Info Card..." | Recipe: configure-info-card-styles (no accents unless the user asks for them) |
 | "Show a KPI against its ranges on a dial..." | Recipe: configure-gauge-styles (one metric, one site) |
@@ -235,7 +238,7 @@ status, run `cap schema --json` or read [reference/commands.md](./reference/comm
 | `data` | Captured values, narratives, change requests, locks | `time-periods list`, `input-values *`, `narrative-values *`, `change-requests *`, `data-lock lock|unlock` |
 | `reporting` | Computed values and dashboard/widget output | `computed-values list/query/audit`, `widgets info-card/pie-chart/xy-chart/table`, `dashboards get-data/get-insights` |
 | `security`, `system` | User Excel import/export and tenant administration | `security users get/download-excel/upload-excel`, `system tenants *`, `system tenants fiscal-config update`, `system tenants ai-config get/set/test/remove-key/models/usage` |
-| `notifications` | Notification template and rule administration, and what a rule sent | `notifications templates create/get/list/save/delete/download-excel/upload-excel/tokens/lint`, `notifications rules create/get/list/save/delete/download-excel/upload-excel/lint/runs/recipients`, `notifications delivery-log list` |
+| `notifications` | Notification template and rule administration, and what a rule sent | `notifications templates create/get/list/save/delete/download-excel/upload-excel/tokens/lint`, `notifications rules create/get/list/save/delete/download-excel/upload-excel/lint/runs/recipients`, `notifications delivery-log list/download-excel` |
 
 Most reporting commands require `--data-interval` and `--periods`. Type-specific
 widget commands use `--org-nodes` (plural). `widgets get-data` is the legacy CSV
@@ -268,6 +271,8 @@ cap <domain> <entity> create --file input.json  # Create new
 cap <domain> <entity> save --file input.json    # Update existing
 cap <domain> <entity> delete <id>             # Delete by ID
 cap model inputs|calculations delete --ids <id>,<id>  # Delete several in one operation
+cap model inputs|calculations lint --file input.json  # What save would reject, without saving (exit 2)
+cap model inputs|calculations impact <id>             # Values held and what uses it; run before an interval change
 ```
 
 ### Excel Import/Export Pattern

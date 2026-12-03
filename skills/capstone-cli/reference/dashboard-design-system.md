@@ -163,11 +163,20 @@ Fixed structure. Only the marked `⟨brand-*⟩` slots change per client.
   "backgroundColor": "surface-canvas",
   "foregroundColor": "text-primary",
   "fontFamily": { "id": 0, "name": "Theme" },
+  "pagePadding": { "top": 0, "right": 24, "bottom": 24, "left": 24, "unit": { "id": 0, "name": "Px" } },
+  "headerPlacement": { "id": 1, "name": "FullWidth" },
   "contentPadding": { "top": 0, "right": 0, "bottom": 1, "left": 0, "unit": { "id": 1, "name": "Rem" } },
   "contentWidth": { "id": 3, "name": "Wide" },
   "contentAlignment": { "id": 3, "name": "Stretch" }
 }
 ```
+
+`backgroundColor` paints the whole dashboard page: behind the header and filters and down to the bottom of the
+window. `pagePadding` is the space between the app frame and the page (per side, 0–128 px or 0–8 rem); leave it out
+for the standard frame (20 px, 10 px on screens 1280 px wide or less). `headerPlacement` `FullWidth` (`id` 1) runs the
+header edge to edge with square corners while the filters, tabs and sections keep the page padding; leave it out (or
+`Default`, `id` 0) for an inset header. `foregroundColor` also colours text that sits straight on the page, such as
+the back link.
 
 ### Header — the branded panel
 
@@ -202,7 +211,8 @@ The header has no accent unless the user asks for one.
 
 Keep the bar and the filter buttons on their defaults unless the user asks for a branded filter area. To blend
 the bar into the canvas, set `bar.backgroundColor` to the canvas colour and `bar.borderWidth` to 0; on a dark
-filter area, set `controls.foregroundColor` and `style.foregroundColor` to a readable light colour. Field table:
+filter area, set `controls.foregroundColor` and `style.foregroundColor` to a readable light colour. To line the first
+filter button up with the header and section edges, set `bar.padding` and `spacing.padding` left and right to 0. Field table:
 [Build a dashboard](../recipes/configuration/build-dashboard.md).
 
 ```json

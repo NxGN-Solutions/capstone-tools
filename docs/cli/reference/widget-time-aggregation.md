@@ -8,7 +8,6 @@ Set `timePeriodAggregationMethod` when a widget needs one displayed value from m
 
 - Dynamic InfoCards
 - Dynamic Pie/Donut slices
-- Table cells that span more than one period
 - XY charts configured as aggregated summaries
 
 Use `{ "id": 0, "name": "None" }` only when the widget should keep periods separate, such as an XY time series with one point per period or a static period-offset card where each data item resolves a single period.
@@ -54,7 +53,7 @@ Set it on a data item to override the widget default for that metric:
 | Pie/Donut | Sum for additive slices; Average only for rate-like slices |
 | XY time series | None |
 | XY aggregated summary | Sum, Average, or Last Value by metric role |
-| Table | Sum for additive value cells, Average for rates, None for explicit single-period offsets |
+| Table | Not used: each cell is the stored value for its period. Only order and limit combine periods (`valueSelector.aggregationMethod`) |
 
 ## Common Mistakes
 

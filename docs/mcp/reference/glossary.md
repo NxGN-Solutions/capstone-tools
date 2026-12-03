@@ -82,7 +82,7 @@
 **Definition:** A metric that captures manually entered or automatically ingested data points. Inputs are the source data for calculations.
 
 **MCP Tools:**
-- `model_metrics_list` with `includeInputs: true, includeCalculations: false` — List input metrics only
+- `model_metrics_list` with `metricType: "input"` — List input metrics only
 
 ---
 
@@ -93,7 +93,7 @@
 **Definition:** A metric whose values are computed from a formula referencing other metrics. Formulas use Excel-like syntax with `[Metric Name]` or `[ID]` references.
 
 **MCP Tools:**
-- `model_metrics_list` with `includeInputs: false, includeCalculations: true` — List calculations only
+- `model_metrics_list` with `metricType: "calculation"` — List calculations only
 - `model_metrics_get` — View formula and calculation settings
 
 **Formula syntax:**
@@ -347,9 +347,9 @@ SUM([A], [B], [C])                Sum of values
 
 **Capstone Term:** Metric Override
 
-**Definition:** Per-location customization of metric properties (unit, formula, description) without changing the global definition.
+**Definition:** A per-org-node change to an input or calculation, without changing the global definition: unit of measure, precision and colour bands, and for inputs require validation and require data capture. Never the formula. An override applies to its own org node only; the org nodes below it use the metric's settings.
 
-**MCP Tools:** Not available in MCP v1 — use the CLI for metric override operations.
+**MCP Tools:** `model_inputOverrides_list`, `model_inputOverrides_get`, `model_calculationOverrides_list`, `model_calculationOverrides_get` (read only). Narrative overrides and org-node exclusions have no MCP tools; use the CLI to read or change them.
 
 ---
 

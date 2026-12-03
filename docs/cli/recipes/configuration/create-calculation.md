@@ -49,7 +49,7 @@ cap model metrics list --json
 
 **Match the user's description to existing metrics:**
 ```
-Looking for formula <id>
+Looking for: Total Electricity, Headcount
 
 Found:
 - "Total Electricity" (<id>) — Input, kWh, Sum
@@ -87,7 +87,7 @@ cap masterdata units list --json
 
 **Formula syntax:**
 - Reference by name: `[Metric Name]`
-- Reference by ID (recommended for CLI): `[<id>]`
+- Reference by ID: `[<id>]` (what `get` returns; names work as well)
 - Arithmetic: `+`, `-`, `*`, `/`
 - Conditional: `IF [condition] THEN [value] ELSE [value]`
 - Comparison: `=`, `<>`, `>`, `<`, `>=`, `<=`
@@ -109,7 +109,7 @@ cap masterdata units list --json
 | Conversion | `[Source] * 0.001` | A converted metric other formulas need. For display in another unit, configure a unit conversion instead |
 | Emission factor | `[Consumption] * 2.68` | CO2e from fuel consumption |
 
-> **Tip:** Use IDs in formulas for CLI usage — they're unambiguous, rename-safe, and what the API stores internally.
+> **Tip:** Write names; the save stores ids, so a later rename keeps the formula working. Use an ID only when two metrics share a name.
 
 **Present to user:**
 ```
@@ -118,6 +118,15 @@ Formula: DIV([Total Electricity], [Headcount], null)
 Using IDs:
 DIV([<id>], [<id>], null)
 ```
+
+**Check the formula before going on:**
+```bash
+cap model formula-validation validate "Energy Intensity" --formula 'DIV([Total Electricity], [Headcount], null)'
+```
+
+It runs the same formula check as save: syntax (with line and column), unknown metrics or functions, future period
+selectors and circular references. It exits 0 with "Formula is valid." or 2 with each error and its code. Give the
+calculation's name so a reference to itself is checked for cycles; omit it for a syntax and reference check only.
 
 ---
 
@@ -139,6 +148,11 @@ When should this formula compute?
 │                          │ the formula on the rolled-up totals.      │
 │                          │ Example: Total Energy / Total Headcount  │
 └──────────────────────────┴──────────────────────────────────────────┘
+```
+
+**Look up the phase values:**
+```bash
+cap model lookups get calculation-phases --json
 ```
 
 **Decision guidance:**
@@ -221,13 +235,20 @@ EOF
 
 > **Note:** Use the zero ID for `id` when creating. Enum fields use `{ "id": <int>, "name": "<name>" }` format. See [Model Building Reference](../../reference/model-building.md) for all enum ID lookup tables.
 
-**What to look for:**
-- Success response: `{ "success": true, "id": "<new-id>" }`
-- The returned ID can be referenced in other calculations' formulas
+`create` lints the calculation before saving it, the same check as `lint` in Step 9.
 
-**If error:**
-- `VALIDATION_ERROR` → Check JSON structure; common issue: formula references a non-existent metric ID
-- Formula syntax errors are returned with a description of the problem
+**What to look for:**
+- Success: `success: true`, the new `id`, `warnings` and `notes` from the lint, and
+  `recommendedRecalculationWaitCommand` (the `cap data recalculation wait <model-version> --json` to run before reading
+  values)
+- The returned ID can be referenced in other calculations' formulas
+- Read the warnings: they never block the save but usually mean the phase or an operand is wrong (Step 9)
+
+**If refused:**
+- Exit code 2 and `Failed to create calculation: N lint error(s).` The error's `lintErrors` list each problem as
+  `[Code] field (line, column): message`, for example `[FormulaUnknownMetric] formula (line 1, column 5): ...`.
+  Nothing was saved: fix the payload and run `create` again.
+- Another save of the same calculation at the same time returns a conflict error: get it again and retry.
 
 ---
 
@@ -328,20 +349,25 @@ Calculation created! Emissions will compute automatically wherever diesel consum
 
 ## Variations
 
-### Batch Creation (Multiple Related Calculations)
+### Many Calculations at Once
 
-When creating calculations that reference each other, create them in dependency order:
+For more than a handful of calculations, use the Excel round trip instead of a `create` per calculation: download the
+calculations workbook, add or edit rows (formulas by name), and upload it. Rows are checked for the same errors as
+`create` (without its warnings), and a row that uses another new row in the same file is fine. See
+[Export to Excel](./export-to-excel.md).
+
+To create a few that reference each other with `create`, create them in dependency order and use names in the
+formulas:
 
 ```bash
-# 1. Create base calculation first
+# 1. Create the base calculation first
 cat <<'EOF' | cap model calculations create --json
-{ "name": "Total Energy", "formula": "[Electricity] + [Gas] + [Diesel]", ... }
+{ "name": "Total Energy", "formula": "SUM([Electricity], [Gas], [Diesel])", ... }
 EOF
-# Returns ID: calc-energy-id
 
-# 2. Create dependent calculation using the new ID
+# 2. Then the calculation that uses it
 cat <<'EOF' | cap model calculations create --json
-{ "name": "Energy Intensity", "formula": "DIV([calc-energy-id], [Headcount], null)", ... }
+{ "name": "Energy Intensity", "formula": "DIV([Total Energy], [Headcount], null)", ... }
 EOF
 ```
 
@@ -349,13 +375,29 @@ See [Model Building Reference](../../reference/model-building.md#create-calculat
 
 ### Updating a Formula
 
-Use `save` instead of `create` with the existing ID:
+Check what recalculates first, then use `save` with the existing ID:
 
 ```bash
+# What uses this calculation (calculations, limits, unit conversions) and recalculates after the save
+cap model calculations impact <id>
+
 cap model calculations get <id> --json > calc.json
 # Edit formula in calc.json
+cap model calculations lint --file calc.json
 cap model calculations save --file calc.json --json
 ```
+
+`get` returns the formula with ids; you can replace them with names before saving. `save` keeps the site overrides in
+the file as they are.
+
+### Checking the Whole Model
+
+```bash
+cap model calculations lint --all
+```
+
+Lints every calculation and prints the counts per code and the calculations save would refuse. Calculations whose
+`PhaseDiffersFromSuggestion` warning shows are the ones to review first. Add `--details` for each calculation's report.
 
 ---
 

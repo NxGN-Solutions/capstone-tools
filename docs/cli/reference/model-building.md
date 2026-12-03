@@ -21,12 +21,16 @@
 
 | ID | Name | Description |
 |----|------|-------------|
-| 0 | Sum | Values add up through hierarchy (consumption, cost, throughput) |
-| 1 | Average | Values average across children (rates, scores, percentages) |
-| 2 | Count | Count of non-null child values |
+| 0 | Sum | The node's own value plus its children's values (consumption, cost, throughput) |
+| 1 | Average | Average of the node's own value and its direct children's values (rates, scores, percentages) |
+| 2 | Count | Number of direct children with a value, plus one if the node has its own value |
 | 3 | None | Node-specific, doesn't roll up |
-| 4 | Roll Up | Uses first non-null child value |
-| 5 | Roll Down | Cascades parent value to children (assumptions, targets) |
+| 4 | Roll Up | A child's value when any child has one (which child is not guaranteed when several do), else the node's own value |
+| 5 | Roll Down | The node's own value, else the nearest ancestor's value (assumptions, targets) |
+
+Org aggregation runs level by level, from the lowest nodes up, on each child's already rolled-up value, and blank
+values are skipped. So above the first level, Count counts children that have data (regions with data, not sites), and
+Average is an average of averages, not weighted by the number of sites.
 
 ### Time Period Aggregation Methods
 
@@ -69,8 +73,8 @@ For widget templates, set this at both the widget default and data-item override
 | ID | Name | Description |
 |----|------|-------------|
 | 0 | None | A site shows only its own text (default) |
-| 1 | Roll Down | A site without text shows its nearest parent's |
-| 2 | Compile | A parent lists the text of every site below it |
+| 1 | Roll Down | A site without text shows the text of the nearest site above it that has text |
+| 2 | Compile | A parent shows its own text, then the text of every site below it, each under its path |
 
 ### Narrative Finer Periods (`finerPeriodMethod`)
 
@@ -127,8 +131,8 @@ An AI Summary widget template's `scope`:
 
 | ID | Name | Description |
 |----|------|-------------|
-| 0 | Peers | Analyzes sibling widgets in the same section |
-| 1 | Descendants | Analyzes all widgets in its section and child sections |
+| 0 | Peers | Analyzes the widgets in its section and in the sections beside it (same parent), without the sections under those. Alone in its own "Insights" section it covers the other sections on its tab |
+| 1 | Descendants | Analyzes all widgets in its section and every section under it |
 | 2 | PickedMetrics | Analyzes the metrics in the template's `dataItems`, wherever it is placed |
 
 ### Pie Chart Types
@@ -165,15 +169,15 @@ so the lookup doesn't list it. For a horizontal chart set `invertAxes: true` wit
 |-------|--------|-------------|
 | `dataGrouping` | `0 None`, `1 OrgNode`, `2 Discipline`, `3 Framework` | Controls rendered table row grouping. `Framework` requires Dynamic metric selection. |
 | `orgNodeRowSelectionMode` | `0 Children`, `1 Descendants` | Applies when the grouping chain contains OrgNode. |
-| `narrativeSelectionMode` | `0 Dynamic`, `1 Static` | Dynamic resolves narratives from Narrative Scope; Static renders explicit `narratives[]`. |
+| `includedDataTypes` | `0 Input`, `1 Calculation`, `2 Narrative` | The row types: a type that is off shows none and `save` clears its picks and filters. Empty or left out = Input and Calculation on create, the stored ones on update. |
 
 Table metric scope uses `metricDisciplineFilters`, `metricFrameworkFilters`, `metricAttributeFilters`, `disciplineAttributeFilters`, and `frameworkAttributeFilters` when `metricSelectionMode` is Dynamic. The legacy/report-template-compatible `disciplineNodeAttributeFilters` and `frameworkNodeAttributeFilters` fields are also accepted by the shared DTO surface. Static Table templates use explicit `dataItems[]` and ignore every filter; a table takes its metric types from `includedDataTypes` and ignores `metricTypeFilters`.
 
-Table custom columns are controlled with `showMetricValue`, `metricPropertyColumns` (`MetricProperty` EnumDTO list; widget default `[]`), and `metricAttributeTypeIds`. Dynamic Narrative Scope uses `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters`.
+Table custom columns are controlled with `showMetricValue`, `metricPropertyColumns` (`MetricProperty` EnumDTO list; widget default `[]`), and `metricAttributeTypeIds`. With no `narratives[]` picked, narratives use their own filters: `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters` (empty disciplines or frameworks = the ones the dashboard shows).
 
 Table `styleConfiguration` uses bounded table style slots (`panel`, `header`, `title`, `description`, `gridHeader`, `rowLabels`, `metadataCells`, `valueCells`, `totalCells`, `missingValueCells`, `emptyState`, `errorState`, `footnote`, `paginator`) plus `rowLabelHeader`, `zebraStripeColor`, `columnOverrides[]`, `rowOverrides[]`, and `categoricalColorTags[]`. Metric colour bands live on the metric (`bands`) or a static `dataItems[].bands[]` override, not on table style.
 
-Do not author `includedDataTypes` or `orgNodeTemplateId` for new Table widgets. They are legacy compatibility/adapter fields. Arbitrary `columns[]`, expression columns, and `OrgNodeAttribute` row grouping are deferred beyond the current Table authoring contract.
+Do not author `orgNodeTemplateId` for new Table widgets; it is a legacy compatibility field. Arbitrary `columns[]`, expression columns, and `OrgNodeAttribute` row grouping are deferred beyond the current Table authoring contract.
 
 ---
 
@@ -186,10 +190,10 @@ Do not author `includedDataTypes` or `orgNodeTemplateId` for new Table widgets. 
 | **OEE/Rates (%)** | Average (1) | Average (2) | Rates should average, not sum |
 | **Assumptions** | Roll Down (5) | Average (2) | Interval at which the value changes (default Year), set once at the root, cascades to children |
 | **Targets** | Roll Down (5) | Average (2) | Interval at which the target changes (default Year), set at the root, inherited by children |
-| **Per-unit ratios** | None (3) | None (0) | Recomputed at each level from aggregated inputs |
-| **Headcount/Balance** | Last Value (3*) | Last Value (3) | Point-in-time snapshots |
+| **Per-unit ratios** | Average (1) | Not used | An After Aggregations calculation, recomputed at each level and interval from aggregated inputs; the org method is used only when a widget combines several selected sites, such as a centre value or an XY chart across sites (see [Calculation Phases](#calculation-phases)) |
+| **Headcount/Balance** | Sum (0) or None (3) | Last Value (3) | Point-in-time snapshots: Sum when the company total is the sum of the sites, None when a total makes no sense |
 
-> *Note: "Last Value" is a Time Period Aggregation method (ID 3), not an Org Agg method. For org structure, use None (3) or Sum (0) depending on context.
+Every row but the ratio row is for inputs and Before Aggregations calculations, which need both methods.
 
 ---
 
@@ -252,7 +256,7 @@ What this means for formulas:
 - **Rolling windows: use `|MONTHS(-12)+1:0|`, not `|-11:0|`.** A numeric offset counts periods of the evaluated interval, so `|-11:0|` is 12 quarters at quarter. `MONTHS(n)` converts months to periods but rounds down to whole periods (`MONTHS(-11)` is 4 quarters back, giving 15 months). `MONTHS(-12)+1` starts exactly 12 months back at month (`-11`), quarter (`-3`) and year (`0`), so an After Aggregations rolling 12-month rate such as `DIV(SUM([TRI]|MONTHS(-12)+1:0|) * [Basis], SUM([Hours]|MONTHS(-12)+1:0|), null)` is right at every interval.
 - **Sums or ratios of fixed values (provisions, balances, rates) belong After Aggregations.** Average inputs captured yearly repeat at every quarter and month, so an After Aggregations `SUM()` over them is correct at every interval. As a Before Aggregations Year calculation with Last Value it would read zero for most quarters and months.
 
-### Calculation Phases
+### Choosing a Calculation Phase
 
 | Phase | Use When |
 |-------|----------|
@@ -267,7 +271,7 @@ Interval and aggregations by phase:
 |---|---|---|
 | Data interval | Where the formula runs: the cadence of its inputs | Only the default display interval: it runs at every enabled interval |
 | Time aggregation | Required. Sum for amounts | Not used by the engine; kept as stored |
-| Org aggregation | Required. Sum for amounts. Roll Down hides it from reports | Not used to work it out, but a dashboard centre value that combines several sites uses it. Set Average for a ratio or rate, Sum for an amount; avoid None, Roll Up and Roll Down |
+| Org aggregation | Required. Sum for amounts. Roll Down hides it from reports | Not used to work it out, but a widget that combines several selected sites (a centre value, an XY chart across sites) uses it. Set Average for a ratio or rate, Sum for an amount; avoid None, Roll Up and Roll Down |
 | May use | Inputs, and Before Aggregations calculations with the same interval (anything else is blank) | Anything |
 
 A new calculation that adds up its results usually takes Sum and Sum. Check a calculation before saving it with `cap model calculations lint --file calculation.json` (or `--id <id>`): it reports the formula's errors with their line and column, refuses a missing phase or a missing aggregation when results add up, and warns when the phase differs from what the formula suggests (`PhaseDiffersFromSuggestion`), when an operand is blank (`BeforeOperandBlank`), when an input captured less often is split, put in the last period or blank first (`BeforeInputLongerThanInterval`; a repeated Average, Min or Max factor doesn't warn), or when Roll Down hides the results (`BeforeRollDownNotReported`). `cap model calculations lint --all` lists every calculation whose phase differs from its suggestion. See [Calculation Impact and Lint](./commands.md#calculation-impact-and-lint).
@@ -320,7 +324,7 @@ At month, a quarterly count shows thirds (one exceedance in a quarter reads 0.33
 
 ### Targets
 
-- **Target:** an input, set up as a fixed value (above) with `allowForecastedData = true`.
+- **Target:** an input, set up as a fixed value (above) with `allowForecastedData = true`, so targets for future periods can be entered (see [Input settings](#input-settings)).
 - **Achievement % calculation** (After Aggregations), where 100 means on target in both directions:
   - Higher is better: `DIV([Actual] * 100, [Target], null)`.
   - Lower is better: `DIV([Target] * 100, [Actual], null)`.
@@ -417,7 +421,9 @@ Use `cap reporting computed-values audit --metrics <metric-id> --data-interval <
 ### Create Narrative Definition
 
 Narratives are text disclosures, not numeric metrics. Use `model narratives` for
-the definition and `data narrative-values` for captured text.
+the definition and `data narrative-values` for captured text. For the guided
+workflow (look up ids, lint, create, add a feed or an AI summary, verify), see the
+[Create Narrative recipe](../recipes/configuration/create-narrative.md).
 
 ```json
 {
@@ -455,8 +461,9 @@ app calls them Across Sites, Finer Periods and Coarser Periods; the ids are in
 the [enum tables](#narrative-across-sites-orgrollupmethod) above.
 
 - `orgRollUpMethod` (Across Sites): None = a site shows only its own text;
-  Roll Down = a site without text shows its nearest parent's; Compile = a
-  parent lists the text of every site below it.
+  Roll Down = a site without text shows the text of the nearest site above it
+  that has text; Compile = a parent shows its own text, then the text of every
+  site below it, each under its path.
 - `finerPeriodMethod` (Finer Periods): Inherit = a period shorter than the
   capture interval shows the text of the capture period it falls in; None = it
   shows no text.
@@ -487,7 +494,8 @@ Worked example, a narrative captured monthly:
 - Up to quarters and years: a quarter or a year lists the text of each of its
   months under the month's name. With Latest it would show only its latest
   month that has text.
-- Across sites: a site with no text shows its nearest parent's.
+- Across sites: a site with no text shows the text of the nearest site above it
+  that has text.
 
 `cap model narratives list` and `get` show the three settings, and
 `cap model narratives distinct-values` takes `org-roll-up-method`,
@@ -549,7 +557,8 @@ author "AI", marked "Generated by AI":
 - Lint refuses a narrative that summarises itself or a loop, a summary captured
   more often than the narrative it reads, a summary with data feeds, and a new
   summary while AI is off for the workspace. A narrative a summary reads can't
-  be deleted.
+  move to a longer capture interval than that summary, and can't be deleted unless the summary is deleted with it.
+  AI prompts without a summarised narrative are refused.
 - `get --json` includes `summarisedNarrative`, so piping it back into
   `save --file` keeps it. A save file without it, or with `null`, removes it.
 
@@ -628,10 +637,13 @@ the unified `cap data change-requests` surface.
   "id": "<empty-id>",
   "name": "<metric name>",
   "friendlyName": "<optional business label>",
+  "reference": "<optional code of your own>",
   "description": "<description>",
   "discipline": {
     "id": "<discipline-id>"
   },
+  "frameworkNodes": [ { "id": "<framework-node-id>" } ],
+  "orgNodeExclusions": [ { "id": "<org-node-id>" } ],
   "unitOfMeasure": {
     "id": "<unit-id>"
   },
@@ -671,6 +683,40 @@ the unified `cap data change-requests` surface.
 }
 ```
 
+`reference`, `friendlyName`, `frameworkNodes` and `orgNodeExclusions` are optional. `frameworkNodes` and
+`orgNodeExclusions` follow the same rule as `siteOverrides`: left out (or `null`) keeps the stored list, a list is the
+whole set, and `[]` removes them all. An excluded site neither captures nor reports the input; its stored values are
+kept.
+
+#### Input settings
+
+| Field | What it decides |
+|---|---|
+| `requireValidation` | `true`: a captured value starts as `ValidationRequired` and waits for the tenant's validation levels (an `autoValidate` band can approve it). `false`: it is stored `Approved`. Calculations use every value, whatever its status. |
+| `requireDataCapture` | `true`: each site and period without a value counts as pending work and as expected in capture and validation progress. It does not block a save with gaps. `false`: the input can still be captured, but gaps are not chased. |
+| `allowForecastedData` | Meant as *allow future values*: may a capturer enter a value for a period after today. Today only the input editor's capture preview reads it; capture and value uploads accept a future value either way. Turning it off keeps future values already entered (lint note `ForecastValuesExist`). |
+
+A site override can set `requireValidation` and `requireDataCapture` per site (see [Org-Node Overrides](#org-node-overrides-inputs-and-calculations)).
+
+Changing `dataInterval` on a saved input deletes every value captured for it, locked and approved included, and the
+values calculated from them. Run `cap model inputs impact <id>` first; lint warns with
+`DataIntervalChangeDeletesValues`, and the save prints what was deleted.
+
+#### Data feeds for inputs
+
+For values typed in by capturers, give the input a feed on the tenant's Manual data source:
+
+```bash
+cap masterdata data-sources list --json
+```
+
+Pick the source whose `dataSourceTypeName` is `Manual` (usually named "Manual Capture") and put its `id` in `dataSource`.
+`orgNodeOverrides` narrows the sites a feed writes; empty means every site.
+
+A save sends the **whole** `inputDataFeeds` list: a feed left out is removed, and a removed integration feed stops
+collecting. Never save a payload holding only the feed you changed. Edit feeds by round trip:
+`cap model inputs get <id> --json` → edit `input.inputDataFeeds` → `cap model inputs save --file`.
+
 `bands` is optional. Omit the field (or send `null`) to leave stored bands unchanged on update. Send `[]` to clear them. A ladder list has an unbounded first band and later bands use exactly one of `lowerBoundValue` or `lowerBoundMetric`. An interval list may bound every row, including the first, with optional `upperBoundValue` / `upperBoundMetric`; list the in-spec interval first and leave outermost tails unbounded. Colours are registry tokens only. On an input, or an input's org-node override, `"requireComment": true` on a band asks for a comment when a value is captured in it; calculations and calculation overrides reject it. A `lowerBoundMetric`/`upperBoundMetric` must be another metric, may use any data interval, and may use another unit when a conversion exists in either direction: the bound is that metric's computed value for the same org node and period.
 
 On an input, a band may also set `"autoValidate": true` (default `false`). When the input requires validation and a saved value lands in that band, the value is stored `Approved` instead of `ValidationRequired`, and the change history records an Approve entry by System naming the band and its limits. If a limit cannot be resolved (for example a referenced metric has no value for that org node and period yet), the value needs validation as usual. The check runs only when a value is saved; editing bands later does not re-evaluate stored values. `autoValidate` is for input bands and input overrides: calculation saves, calculation overrides and template band overrides reject it. In the Excel Bands column, a trailing ` auto` on an entry sets it.
@@ -684,6 +730,8 @@ A CLI older than this release does not know `icon`: a `get` → edit → `save` 
 - Omit `siteOverrides` (or send `null`) to leave the stored overrides as they are. Change single rows with `cap model input-overrides save` (or `calculation-overrides save`) instead.
 - Send a list to replace the full set: one row per org node, in the [org-node override shape](#org-node-overrides-inputs-and-calculations). A stored override for an org node not in the list is deleted, and `[]` deletes them all. Each row is keyed by `orgNode.id`; its `id` and `metric` are ignored, so a new metric's overrides need neither. Every row needs `orgNode` and `unitOfMeasure`, and two rows for the same org node are rejected.
 - `lint` reports what `save` rejects: an empty row as `SiteOverrideEmpty`, a row without `orgNode` or `unitOfMeasure` as `SiteOverrideOrgNodeRequired` / `SiteOverrideUnitRequired`, two rows for one org node as `SiteOverrideDuplicate`, an org node or unit the tenant does not have as `SiteOverrideOrgNodeUnknown` / `SiteOverrideUnitUnknown`, and range limits typed as numbers in an override unit that has no conversion from the metric's unit as `SiteOverrideBandsUnitNotConvertible`.
+
+**Org-node exclusions with the input or calculation.** The same saves take an optional `orgNodeExclusions` list: the org nodes where the metric is left out. Left out (or `null`) keeps the stored exclusions, a list is the whole set, and `[]` removes them all. To change one org node across many metrics, use `cap model metric-org-node-exclusions` instead ([recipe](../recipes/configuration/set-site-overrides-and-exclusions.md)).
 
 `cap model inputs get <id> --json` always includes the stored set as `input.siteOverrides` (`cap model calculations get <id> --json` as `calculation.siteOverrides`; `get-bulk` too), so piping the output to `save --file` keeps the overrides, and an edited list is saved as the full set. To save the metric without touching its overrides, remove the `siteOverrides` field (or set it to `null`).
 
@@ -737,8 +785,8 @@ EOF
     "name": "After Aggregations"
   },
   "orgStructureAggregationMethod": {
-    "id": 3,
-    "name": "None"
+    "id": 1,
+    "name": "Average"
   },
   "timePeriodAggregationMethod": {
     "id": 0,
@@ -749,6 +797,10 @@ EOF
 }
 ```
 
+This is an After Aggregations ratio: the engine works it out again at every level and interval, so its time
+aggregation is not used, and Average is set for org so a widget that combines several selected sites (a centre value, an XY chart across sites) averages
+it. A Before Aggregations calculation needs both methods, chosen like an input's (Sum and Sum for amounts).
+
 `bands` is optional on calculations with the same omit/`null`/empty-list rules as inputs. Calculation bands reject `autoValidate`.
 
 `friendlyName` is optional. Use it for user-facing labels while keeping `name`
@@ -756,7 +808,7 @@ stable for formulas, imports, and model identity. Translation arrays are edit-UI
 metadata returned by entity GET endpoints; CLI create/save payloads should use
 the current-language `name`, `friendlyName`, and `description` fields only.
 
-> **Formula references:** Formulas can reference metrics by name (`[Metric Name]`) or by ID (`[<id>]`). IDs are recommended for CLI usage — they're unambiguous, rename-safe, and what the API stores internally. Use `cap model calculations get <id> --json` to see existing formulas with their ID references.
+> **Formula references:** Formulas can reference metrics by name (`[Metric Name]`) or by ID (`[<id>]`). Names are simplest: the save turns them into IDs, so a later rename keeps the formula working. Use `cap model calculations get <id> --json` to see existing formulas with their ID references.
 
 **Command:**
 ```bash
@@ -764,6 +816,37 @@ cat <<'EOF' | cap model calculations create --json
 { ... payload ... }
 EOF
 ```
+
+### Metric Attributes and Applicability
+
+Inputs and calculations take three more optional fields:
+
+```json
+"attributeValues": [
+  { "id": "<attribute-type-id>", "selectedValues": [{ "id": "<value-id>" }] }
+],
+"frameworkNodes": [{ "id": "<framework-node-id>" }],
+"orgNodeExclusions": [{ "id": "<org-node-id>" }]
+```
+
+- **`attributeValues`** sets metric attribute values (types from `cap model metric-attribute-types list`; value ids
+  from `valueDetails` in `cap model metric-attribute-types get <id> --json`). Each entry names one attribute type and
+  the values selected for it. A type in the list gets exactly the values listed; `"selectedValues": []` clears it. A
+  type left out keeps its stored value, so `[]` or leaving the field out changes nothing. `cap model inputs get <id>
+  --json` (`calculations get`) returns `attributeValues` with every type, its `values` and its `selectedValues`.
+- **`frameworkNodes`** links the metric to framework items. Leave it out (or send `null`) to keep the stored links;
+  a list is the whole set (a stored link not in it is removed); `[]` removes them all. To change links across many
+  metrics, use `cap model metric-framework-nodes` (see the
+  [Map Metrics to Frameworks recipe](../recipes/configuration/map-metrics-to-frameworks.md)).
+- **`orgNodeExclusions`** hides the metric at those org nodes in capture and reports, with the same rule: left out
+  or `null` keeps, a list replaces, `[]` clears. An exclusion is for that exact org node only, and the engine still
+  computes the metric there (see [Exclusions are for reporting only](#exclusions-are-for-reporting-only)).
+- A framework item or org node id the workspace does not have is refused.
+
+In the input and calculation workbooks (`download-excel` / `upload-excel`), the **Metric Applicability** columns
+`Framework Assignments` and `Org Node Exclusions` carry the same two lists as full paths joined with `; `. On
+upload, a blank cell clears the list, a missing column keeps what is stored, and a path that is unknown or matches
+more than one item is an error for that row.
 
 ### Update Existing (Save)
 
@@ -802,6 +885,8 @@ EOF
 ```
 
 Calculation overrides use the same shape without `requireValidation` / `requireDataCapture`.
+
+The CLI has no `delete` for overrides. To remove one, `get` the input or calculation with `--json`, drop that org node's row from `siteOverrides` and `save --file` it: the list is the full set, so the stored override for that org node is deleted. A row whose values equal the metric's still counts as an override; remove it rather than resetting it. The web app's Overrides pages can also delete selected rows.
 
 `save` adds an override when `id` is empty and changes the stored one when `id` is its id (from `list --json`). It
 refuses with a 400 that names the field and says why (exit code 2, `errors` under `details` with `--json`):
@@ -1339,7 +1424,7 @@ echo '[A] + [B]' | cap model formula-validation validate --json
 
 1. Identify which metrics to reference in the formula — use `cap model metrics list --json` to find the metric IDs for the target tenant
 2. Choose the calculation phase (Before/After Aggregations)
-3. Choose aggregation methods (or None for recomputed ratios) — see Common Aggregation Patterns above
+3. Choose aggregation methods: both are required Before Aggregations (Sum and Sum for amounts); After Aggregations only the org method is used, when a widget combines several selected sites (Average for a ratio or rate, Sum for an amount) — see Calculation Phases and Common Aggregation Patterns above
 4. Copy the Calculation payload template
 5. Fill in name, optional friendlyName, description, discipline ID, unit ID, and formula using metric ID references
 6. Run `cat <<'EOF' | cap model calculations create --json`
@@ -1378,7 +1463,7 @@ cat <<'EOF' | cap model calculations create --json
   "dataInterval": { "id": 0, "name": "Day" },
   "precision": 2,
   "calculationPhase": { "id": 1, "name": "After Aggregations" },
-  "orgStructureAggregationMethod": { "id": 3, "name": "None" },
+  "orgStructureAggregationMethod": { "id": 1, "name": "Average" },
   "timePeriodAggregationMethod": { "id": 0, "name": "None" },
   "formula": "DIV([<id>], [<id>], null)",
   "attributeValues": []

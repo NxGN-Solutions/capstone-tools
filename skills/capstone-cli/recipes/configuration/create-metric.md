@@ -106,14 +106,15 @@ Or search all units: [name]
 
 ---
 
-### Step 4: Determine Aggregation Method
+### Step 4: Determine Aggregation Methods
 
-**Purpose:** Define how values combine across locations and time.
+**Purpose:** Define how values combine across sites (org aggregation) and across periods (time aggregation). An
+input needs both, and so does a Before Aggregations calculation.
 
-**Explain the options:**
+**Explain the options — across sites (`orgStructureAggregationMethod`):**
 
 ```
-How should values aggregate?
+How should a parent site's value be worked out from its own value and its sites below?
 
 ┌──────────────┬─────────────────────────────────────────────────┐
 │ Method       │ Use When                                        │
@@ -123,32 +124,63 @@ How should values aggregate?
 ├──────────────┼─────────────────────────────────────────────────┤
 │ Average      │ Values should average (rates, scores, %)        │
 │              │ Example: Average satisfaction score             │
+│              │ (each level averages its direct children, so    │
+│              │ higher up it is an average of averages)         │
 ├──────────────┼─────────────────────────────────────────────────┤
-│ Last Value   │ Most recent value matters (status, count)       │
-│              │ Example: Current headcount, account balance     │
+│ Count        │ Count the children that have data               │
+│              │ Example: Number of direct children with data    │
+│              │ (plus the node itself if it has a value)        │
 ├──────────────┼─────────────────────────────────────────────────┤
-│ Count        │ Count occurrences (tracking completeness)       │
-│              │ Example: Number of sites reporting data         │
+│ Roll Down    │ One value set high up applies below it          │
+│              │ Example: A target or factor set at the root     │
 ├──────────────┼─────────────────────────────────────────────────┤
 │ None         │ Node-specific, doesn't roll up                  │
 │              │ Example: Site-specific certification status     │
 └──────────────┴─────────────────────────────────────────────────┘
 ```
 
+**Explain the options — across periods (`timePeriodAggregationMethod`):**
+
+```
+How should a quarter or year be worked out from the months in it?
+
+┌──────────────┬─────────────────────────────────────────────────┐
+│ Method       │ Use When                                        │
+├──────────────┼─────────────────────────────────────────────────┤
+│ Sum          │ Values add up over time (consumption, hours)    │
+│              │ Example: Quarterly diesel = sum of the months   │
+├──────────────┼─────────────────────────────────────────────────┤
+│ Average      │ Values should average (rates, scores, factors)  │
+│              │ Example: Average satisfaction score             │
+├──────────────┼─────────────────────────────────────────────────┤
+│ Last Value   │ Most recent value matters (snapshots)           │
+│              │ Example: Current headcount, account balance     │
+├──────────────┼─────────────────────────────────────────────────┤
+│ Min / Max    │ Lowest or highest value in the period           │
+│              │ Example: Peak demand                            │
+├──────────────┼─────────────────────────────────────────────────┤
+│ None         │ Values only at the metric's own interval        │
+│              │ Example: Shows nothing at quarter for a month   │
+│              │ metric                                          │
+└──────────────┴─────────────────────────────────────────────────┘
+```
+
 **Decision guidance:**
 - "Is [metric name] something that adds up, or should it average?"
 - "If Site A uses 100L and Site B uses 150L, is the total 250L (Sum) or 125L (Average)?"
+- "If January is 100L and February 150L, is the two-month value 250L (Sum), 125L (Average) or 150L (Last Value)?"
 
 **Common patterns:**
-| Metric Type | Typical Aggregation |
-|-------------|---------------------|
-| Consumption (fuel, water, energy) | Sum |
-| Emissions | Sum |
-| Hours worked | Sum |
-| Headcount | Last Value |
-| Rates (per hour, per employee) | Average |
-| Percentages | Average |
-| Scores | Average |
+| Metric Type | Across sites | Across periods |
+|-------------|--------------|----------------|
+| Consumption (fuel, water, energy) | Sum | Sum |
+| Emissions | Sum | Sum |
+| Hours worked | Sum | Sum |
+| Headcount | Sum | Last Value |
+| Rates (per hour, per employee) | Average | Average |
+| Percentages | Average | Average |
+| Scores | Average | Average |
+| Targets, factors, limits | Roll Down | Average |
 
 ---
 
@@ -184,7 +216,7 @@ Name:           Diesel Consumption
 Description:    Monthly diesel fuel usage for fleet vehicles
 Discipline:     Environmental > Energy
 Unit:           litres (L)
-Aggregation:    Sum (values add up across locations and time)
+Aggregation:    Sum across sites, Sum across periods
 Data Interval:  Monthly
 
 Proceed? [Yes/No]
@@ -194,13 +226,13 @@ Proceed? [Yes/No]
 
 ---
 
-### Step 7: Create the Metric
+### Step 7: Check, Then Create the Metric
 
-**Purpose:** Execute the creation command.
+**Purpose:** Catch errors before anything is saved, then create the input.
 
-**Command:**
-```bash
-cat <<'EOF' | cap model inputs create --json
+Save the payload as `input.json`:
+
+```json
 {
   "id": "<empty-id>",
   "name": "Diesel Consumption",
@@ -226,7 +258,18 @@ cat <<'EOF' | cap model inputs create --json
   ],
   "attributeValues": []
 }
-EOF
+```
+
+Lint it first. Lint runs the checks `create` runs, without saving:
+
+```bash
+cap model inputs lint --file input.json
+```
+
+Exit code 2 means `create` would refuse it: fix each listed error. Warnings and notes never block, but tell the user about them. Then create it:
+
+```bash
+cap model inputs create --file input.json --json
 ```
 
 > **Note:** Use the zero ID for `id` when creating new metrics. Enum fields use `{ "id": <int>, "name": "<name>" }` format and entity references use `{ "id": "<id>" }` format. See [Model Building Reference](../../reference/model-building.md) for enum ID lookup tables and payload templates.
@@ -237,7 +280,9 @@ EOF
 
 **If error:**
 - `VALIDATION_ERROR` → Check JSON structure matches DTO format (common: using flat field names instead of nested objects)
-- Duplicate names are allowed — the system won't warn you
+- A name already used by another input or calculation is refused (`[NameNotUnique]` lint error); a name close to an existing one saves with a
+  `NameSimilarToExisting` note
+- `DataFeedDataSourceRequired` → the feed needs a data source id; see [Model Building Reference](../../reference/model-building.md#data-feeds-for-inputs) to find the manual-capture data source
 
 ---
 
@@ -247,7 +292,7 @@ EOF
 
 **Command:**
 ```bash
-cap model metrics get <new-id> --json
+cap model inputs get <new-id> --json
 ```
 
 **Present confirmation:**
@@ -267,6 +312,57 @@ Next steps:
 - Enter data: "Record 500 litres of diesel for Site A in March"
 - View in list: cap model inputs list --json
 ```
+
+---
+
+### Step 9: Set Attributes (Optional)
+
+**Purpose:** Tag the metric with your own categories (for example Scope 1/2/3, or Material/Not material), so
+widget and template filters can select metrics by them.
+
+**Find or create the attribute type:**
+```bash
+cap model metric-attribute-types list --json
+```
+
+If the type doesn't exist yet, create it with at least one value:
+```bash
+cat <<'EOF' | cap model metric-attribute-types create --json
+{ "id": "<empty-id>", "name": "Scope", "values": [{ "name": "Scope 1" }, { "name": "Scope 2" }, { "name": "Scope 3" }] }
+EOF
+```
+
+→ `{ "success": true, "id": "<attribute-type-id>" }`
+
+**Get the value IDs** (from `valueDetails`; `values` is names only):
+```bash
+cap model metric-attribute-types get <attribute-type-id> --json
+```
+
+**Set the value on the metric.** Save the metric with `attributeValues`: one entry per attribute type, with the
+selected values. Starting from the stored input keeps everything else as it is:
+```bash
+cap model inputs get <new-id> --json \
+  | jq '.input | .attributeValues = [{ "id": "<attribute-type-id>", "selectedValues": [{ "id": "<scope-1-value-id>" }] }]' \
+  | cap model inputs save --json
+```
+
+For a calculation, use `cap model calculations get` / `save` and `.calculation`. The same `attributeValues` field can
+also go straight into the Step 7 create payload.
+
+- A type you leave out of `attributeValues` keeps its stored value.
+- `"selectedValues": []` clears that type on the metric.
+
+**Read it back:**
+```bash
+cap model inputs get <new-id> --json
+```
+
+`input.attributeValues` lists every metric attribute type, with its `values` and, under `selectedValues`, the ones
+this metric has.
+
+**If error:** removing a value from an attribute type (`cap model metric-attribute-types save`) or deleting the type
+while anything uses it (a metric, narrative, template or widget filter) is refused, with the list of what uses it. Clear those uses first.
 
 ---
 
@@ -348,7 +444,7 @@ If user wants a formula-derived metric:
 ### Bulk Creation
 
 If user needs many similar metrics:
-- "Would you like to create multiple metrics at once? I can help you build a JSON file for bulk import via `cap model inputs upload-excel`"
+- "Would you like to create multiple metrics at once? I can download the input workbook with `cap model inputs download-excel`, add rows to it, and upload it with `cap model inputs upload-excel`." See [Export to Excel](export-to-excel.md) for the workbook layout.
 
 ### Rate Metrics
 
@@ -363,3 +459,4 @@ If metric is a rate (per employee, per hour):
 - [Discover Tenant Structure](../exploration/discover-tenant-structure.md) — See what's configured ✅
 - [Enter Data](../data-management/enter-data.md) — Record values for your new metric ✅
 - [Talk to Your Data](../exploration/talk-to-your-data.md) — Analyze metric values ✅
+- [Map Metrics to Frameworks](./map-metrics-to-frameworks.md) — Link your new metric to framework items ✅

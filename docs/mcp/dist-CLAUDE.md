@@ -99,7 +99,7 @@ Claude uses the `/discover-structure` prompt to explore your tenant. If you see 
 | Resource URI | Content |
 |-------------|---------|
 | `capstone://user/context` | Current user and tenant |
-| `capstone://model/metrics` | Metric hierarchy with types, units, formulas |
+| `capstone://model/metrics` | Metric list (first 1000): names, IDs, disciplines, units, intervals, precision |
 | `capstone://model/organization` | Org node tree (sites, regions) |
 | `capstone://model/disciplines` | Metric categories |
 | `capstone://model/frameworks` | Reporting frameworks |

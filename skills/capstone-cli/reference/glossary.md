@@ -384,7 +384,8 @@ cap templates report-templates get <id> --json
 - `showChangeRequests` / `allowChangeRequestsToggle` - Table-only, both default false: mark value cells with a pending change request, and let the dashboard's Change Requests switch hide those marks (the switch never shows marks a widget hides)
 - `metricDisciplineFilters`, `metricFrameworkFilters`, and metric/discipline/framework attribute filters - Table dynamic Metric Scope controls (a table ignores `metricTypeFilters`; `includedDataTypes` decides its metric types)
 - `showMetricValue`, `metricPropertyColumns`, `metricAttributeTypeIds` - Table current custom-column controls. `metricPropertyColumns` is a `MetricProperty` EnumDTO list (not `metricColumns`, which means metrics rendered as columns)
-- `narrativeSelectionMode`, `narrativeScopeConfigured`, `narratives`, and narrative scope filters - Table dynamic/static narrative row controls
+- `includedDataTypes` - Row types: the switches for inputs, calculations and narratives on tables, capture and report templates; a type that is off shows none
+- `narratives` and narrative scope filters - Table narrative rows: picked narratives show exactly those; with none picked, the narrative filters decide
 - `styleConfiguration` - Table semantic-HTML style contract for slots, row/column overrides, conditional formatting, and categorical color tags
 - `subtitle`, TextBlock `styleConfiguration` - TextBlock-only secondary heading and bounded text-slot style contract
 - `gaugeShape`, `gaugeStartAtZero`, `gaugeMinimum`, `gaugeMaximum`, `gaugeMajorStep`, `gaugeMinorTicksPerStep`, `gaugeLogarithmic`, `gaugeShowRangeName`, `gaugeShowDistance` - Gauge-only: a Half Dial, Arc Dial or Solid dial whose scale fields mean what an XY chart's value-axis fields mean; a gauge shows one metric (one `dataItems` row) at one site, with the range it reads in and the distance to the nearest range edge under the value. Its style's `rangeColours` (`strong` or `asSet`) and `rangeRoomPercent` (0 to 50, default 10) set how the metric's ranges are drawn and the room past an open outer range
@@ -441,13 +442,20 @@ cap templates org-node-templates get <id> --json
 
 **Capstone Term:** Metric Override
 
-**Definition:** Per-location customization of metric properties (unit, formula, description) without changing the global definition.
+**Definition:** A per-org-node change to a metric or narrative, without changing the global definition. An input override sets the unit of measure, precision, colour bands, require validation and require data capture; a calculation override sets the unit, precision and bands (never the formula); a narrative override sets require validation and require data capture. An override applies to its own org node only; the org nodes below it use the definition's settings.
+
+**Related:** an **exclusion** leaves a metric or narrative out at one org node (hidden in capture and reports; values are kept, and the engine still calculates them).
 
 **CLI:**
 ```bash
 cap model input-overrides list --org-nodes <id> --json
 cap model calculation-overrides list --org-nodes <id> --json
+cap model narrative-overrides list --org-nodes <id> --json
+cap model metric-org-node-exclusions list --org-nodes <id> --json
+cap model narrative-org-node-exclusions list --org-nodes <id> --json
 ```
+
+See [Set site overrides and exclusions](../recipes/configuration/set-site-overrides-and-exclusions.md).
 
 
 ---

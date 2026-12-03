@@ -107,4 +107,4 @@ See `docs/mcp/setup.md` for complete configuration examples.
 
 Current release: `see environment manifests` (`environment-specific`)
 
-Last updated: `2026-11-30T14:04:56Z`
+Last updated: `2026-12-03T14:23:04Z`

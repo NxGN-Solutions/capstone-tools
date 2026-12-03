@@ -120,6 +120,28 @@ Editing Guidelines
    - To delete records, use the CLI delete command
 ```
 
+**Input workbooks (`cap model inputs`) carry no ID column, so rules 1 and 4 above do not apply to them.** A row matches a saved input by its Name: a row whose Name
+matches updates that input, and any other Name creates a new one. Renaming an input in the workbook therefore creates
+a second input; rename it with `cap model inputs save` instead. The columns come in groups:
+
+| Group | Columns |
+|---|---|
+| Metric Properties | Name, Friendly Name, Description, Reference, Discipline Path, Unit of Measure, Precision, Data Interval, Bands |
+| Metric Applicability | Framework Assignments, Org Node Exclusions |
+| Input Properties | Org Structure Aggregation Method, Time Period Aggregation Method, Allow Forecasted Data, Require Validation, Require Data Capture |
+| Input Data Feed | Name, Description, Data Source, Data Source Instruction, Org Node Overrides |
+| Attributes | One column per attribute type |
+
+- **Data feeds:** the first feed is on the input's row; each further feed is a row of its own below it with only the
+  feed columns filled. The rows under an input are its whole feed list: a feed left out is removed. A feed row with
+  an empty Name is ignored without an error, so it removes that feed too: never clear a feed's Name to edit it.
+- **Sites in a feed instruction** are written as org-structure paths (`TargetOrgNodePath`), not ids, so a workbook moves
+  between tenants. An instruction with `TargetOrgNodeId` is rejected.
+- **Bands** use the workbook syntax: `;` between ranges, `lower:colours`, a trailing ` auto` for Auto-validate and
+  ` !comment` to ask for a comment. See [Model Building](../../reference/model-building.md) for the rules.
+- **Changing Data Interval deletes the input's values**, locked and approved included, as a save does. Check
+  `cap model inputs impact <id>` before uploading such a change.
+
 ---
 
 ### Step 4: Upload Changes
@@ -158,6 +180,16 @@ cap <domain> <entity> upload-excel <filename>.xlsx --json
 > and that template is not saved. See
 > [commands reference](../../reference/commands.md) for the full rules.
 
+> **Input uploads run in the background.** `cap model inputs upload-excel` sends the file, then waits for the result
+> (`--timeout-seconds`, default 600). If it times out, the upload keeps running: check it with
+> `cap model inputs upload-status <upload-id>`, using the id it printed. Each input is checked with the same rules as
+> `cap model inputs lint`; an input with errors is reported and skipped, and the rest of the file is saved.
+
+> **Calculations: formulas by name.** Download writes formulas with metric names; write them the same way. Each row is
+> checked like `cap model calculations create`, and a refused new row also refuses the rows whose formulas use it.
+> `upload-excel` waits for the result (up to 600 s, `--timeout-seconds`); use `upload-status <upload-id>` only for an
+> upload that timed out. Error codes: [commands reference](../../reference/commands.md).
+
 **Examples:**
 ```bash
 # Re-import edited metrics
@@ -195,6 +227,15 @@ To fix:
 1. Correct the errors in your Excel file
 2. Remove successfully imported rows (optional)
 3. Re-upload: cap model inputs upload-excel inputs.xlsx --json
+```
+
+An input upload that skipped some inputs ends with exit code 6 and lists each refused row:
+
+```
+Warning: Upload succeeded with 1 error(s) and 0 warning(s): 1/2 input(s) imported
+Severity | Type | Row | Column | Code | Error
+---------+------+-----+--------+------+---------------------------------------------------------
+Error    | -    | 5   | S      | -    | 'No Such Source' is invalid for InputDataFeedDataSource.
 ```
 
 **Common errors and fixes:**

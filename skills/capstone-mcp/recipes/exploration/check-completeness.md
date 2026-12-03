@@ -42,7 +42,7 @@ Confirm the target period has data. Identify the most recent period if user said
 ### 2. Get metrics list
 
 ```
-model_metrics_list({ includeCalculations: false })
+model_metrics_list({ metricType: "input" })
 ```
 
 Get all Input metrics (data entry points). Count them — this is the "expected" dimension. Calculations don't need manual data entry.
@@ -132,7 +132,7 @@ Recommend next steps to fill gaps, prioritized by impact.
 data_availability({ dataInterval: 3 })
 → Q1 FY 25 has data (partial)
 
-model_metrics_list({ includeCalculations: false })
+model_metrics_list({ metricType: "input" })
 → 30 input metrics
 
 model_orgNodes_list()

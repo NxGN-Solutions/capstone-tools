@@ -21,8 +21,8 @@ Capstone is a **data management platform** for organizations that need to consol
 |---------|-------------------|----------|-------|
 | Location, site, facility, operation | Org Node | `model_orgNodes_list` | Hierarchical tree structure |
 | KPI, measure, indicator, value | Metric | `model_metrics_list` | Parent type for Input and Calculation |
-| Manual data point, entered value | Input | `model_metrics_list` (includeCalculations: false) | Captured via data entry |
-| Formula-based value, derived metric | Calculation | `model_metrics_list` (includeInputs: false) | Computed from formulas |
+| Manual data point, entered value | Input | `model_metrics_list` (metricType: "input") | Captured via data entry |
+| Formula-based value, derived metric | Calculation | `model_metrics_list` (metricType: "calculation") | Computed from formulas |
 | Category, type, topic | Discipline | `model_disciplines_list` | E.g., Environmental, Social, Governance |
 | Reporting standard, disclosure framework | Framework | `model_frameworks_list` | GRI, SASB, CDP, TCFD, etc. |
 | Metrics linked to a disclosure, framework mapping | Metric framework link | `model_metricFrameworkNodes_list` | One page of metrics with a linked flag and the total |
@@ -68,7 +68,7 @@ Call `auth_whoami` to confirm the user is authenticated and see their tenant con
 ### 2. Check Resources
 
 Resources provide pre-loaded context:
-- `capstone://model/metrics` — What metrics exist (names, types, units)
+- `capstone://model/metrics` — What metrics exist (names, IDs, disciplines, units, intervals; first 1000)
 - `capstone://model/organization` — Org hierarchy (sites, regions)
 - `capstone://model/disciplines` — Metric categories
 - `capstone://model/frameworks` — Reporting frameworks
@@ -176,6 +176,7 @@ When deciding which tool to use, follow this decision tree:
 | **Data quality / validation** | `data_inputValues_list` | Shows validation status + lock state |
 | **Edit/enter data** | `data_inputValues_save` | Upsert by business key |
 | **AI insights** | `apps_widget_aiSummary` | Pre-generated server insights |
+| **Check a calculation before creating it with the CLI** | `model_calculations_lint` | Same errors as save, warnings and a suggested phase; saves nothing; needs permission to manage the model |
 
 **Key difference:** `reporting_dashboards_getData` and `reporting_widgets_getData` honour the widget's interval choice: a widget that fixes its interval ignores the request interval; a following widget's interval is only the default. Pass `dataInterval` (0=day … 4=year) to set the interval for following widgets; omit it to use their default, else to match the selected periods. For ad-hoc metric analysis that is not bound to a widget template, use `data_computedValues_list` with `dataInterval`.
 
@@ -316,19 +317,19 @@ When analyzing retrieved data, use these techniques based on the user's question
 
 ## Feature-to-Tool Mapping
 
-| Feature (docs/features/) | MCP Tools |
-|--------------------------|-----------|
-| metrics/ | `model_metrics_list`, `model_metrics_get` |
-| org-nodes/ | `model_orgNodes_list` |
-| disciplines/ | `model_disciplines_list` |
-| frameworks/ | `model_frameworks_list` |
-| time-periods/ | `data_timePeriods_list` |
-| data-management/ | `data_inputValues_list`, `data_inputValues_save` |
-| reporting/ | `data_computedValues_list`, `reporting.dashboards.*` |
-| dashboards/ | `apps_dashboard_render`, `apps_widget_*` |
-| widget-templates/ | `templates_widgets_list` |
-| dashboard-templates/ | `templates_dashboards_list` |
-| spreadsheet-templates/ | `templates_reports_list`, `templates_captures_list` |
+| Feature | MCP Tools |
+|---------|-----------|
+| Metrics | `model_metrics_list`, `model_metrics_get` |
+| Org nodes | `model_orgNodes_list` |
+| Disciplines | `model_disciplines_list` |
+| Frameworks | `model_frameworks_list` |
+| Time periods | `data_timePeriods_list` |
+| Data management | `data_inputValues_list`, `data_inputValues_save` |
+| Reporting | `data_computedValues_list`, `reporting.dashboards.*` |
+| Dashboards | `apps_dashboard_render`, `apps_widget_*` |
+| Widget templates | `templates_widgets_list` |
+| Dashboard templates | `templates_dashboards_list` |
+| Spreadsheet templates | `templates_reports_list`, `templates_captures_list` |
 
 ---
 

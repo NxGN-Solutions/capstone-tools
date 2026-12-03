@@ -37,15 +37,19 @@ Current user identity and tenant context.
 
 ### `capstone://model/metrics`
 
-Complete metric hierarchy for the current tenant.
+A flat list of the metrics in the current workspace, as JSON.
 
-**Content:**
-- All metrics (Input and Calculation types)
-- Metric names, descriptions, types
-- Units of measure
-- Data intervals
-- Discipline assignments
-- Parent-child relationships
+**Content:** `totalCount` (the number of metrics in the workspace) and a `metrics` list holding at most the first 1000
+metrics. Each metric has exactly these fields:
+- `id`, `name`
+- `path` (empty: metrics are a flat list, not a tree)
+- `discipline` (the discipline name)
+- `unitOfMeasure`, `dataInterval`, `precision`
+- `isEditable`
+
+It does not include the metric type (input or calculation), descriptions, formulas, calculation phase or aggregation
+methods: use `model_metrics_list` or `model_metrics_get` for those. When `totalCount` is above 1000, use
+`model_metrics_list` with `search`, `metricType` or `disciplineId` to reach the rest.
 
 **Cache TTL:** 5 minutes.
 

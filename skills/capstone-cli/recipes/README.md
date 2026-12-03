@@ -72,6 +72,9 @@ Each recipe includes:
 |--------|-------------|--------|
 | [Create Metric Wizard](./configuration/create-metric.md) | Guided metric creation | ✅ Available |
 | [Create Calculation](./configuration/create-calculation.md) | Formula-based derived metrics | ✅ Available |
+| [Create Narrative](./configuration/create-narrative.md) | Text disclosure with its roll-up settings, a data feed or an AI summary | ✅ Available |
+| [Map Metrics to Frameworks](./configuration/map-metrics-to-frameworks.md) | Link, unlink, copy and Excel-map metrics to framework items | ✅ Available |
+| [Set Site Overrides and Exclusions](./configuration/set-site-overrides-and-exclusions.md) | A metric or narrative that differs, or does not apply, at one org node | ✅ Available |
 | [Create Widget Template](./configuration/create-widget-template.md) | Create InfoCard, PieChart, XYChart, TextBlock, Table, and Gauge widgets | ✅ Available |
 | [Configure Info Card Styles](./configuration/configure-info-card-styles.md) | Style KPI, comparison, alert, tinted, accent, and full-bleed Info Cards | ✅ Available |
 | [Configure Gauge Styles](./configuration/configure-gauge-styles.md) | One KPI at one site on a dial of its ranges: shape, scale, range colours and room | ✅ Available |
@@ -102,18 +105,18 @@ Each recipe includes:
 | "Analyze our [metric] data..." | Talk to Your Data |
 | "What insights from the [dashboard]..." | Talk to Your Dashboard |
 | "Analyze the entire [dashboard]..." | Deep Dashboard Analysis |
-| "Find correlations across all <id>" | Deep Dashboard Analysis |
+| "Find correlations across all metrics…" | Deep Dashboard Analysis |
 | "How does Q1 compare to Q4..." | Dashboard Comparison |
-| "Compare [location A] vs [location B] <id>" | Dashboard Comparison |
+| "Compare [location A] vs [location B] dashboard…" | Dashboard Comparison |
 | "Compare [location A] vs [location B]..." | Compare Operations |
-| "How is [metric] <id>" | Find Trends |
+| "How is [metric] trending…" | Find Trends |
 | "Any unusual values in..." | Spot Anomalies |
 | "Are we on track for [target]..." | Target Gap Analysis |
 | "What data is missing for..." | Check Data Completeness |
 | "Does this widget have data..." | Verify Data |
-| "Verify the dashboard shows <id>" | Verify Data |
-| "Check if my calculation is <id>" | Verify Data |
-| "Test the widget I just <id>" | Verify Data |
+| "Verify the dashboard shows values…" | Verify Data |
+| "Check if my calculation is computing…" | Verify Data |
+| "Test the widget I just created…" | Verify Data |
 | "Write a summary of..." | Generate Narrative |
 | "What metrics/orgs/frameworks exist..." | Discover Tenant Structure |
 | "I need to create a metric for..." | Create Metric Wizard |
@@ -128,9 +131,9 @@ Each recipe includes:
 | "Connect to our database or ERP..." | Set Up Data Source |
 | "Record/enter [value] for..." | Enter Data |
 | "Import this Excel file..." | Bulk Import Data |
-| "Seed/set up a fresh <id>" | Seed Tenant |
-| "Upload all the implementation <id>" | Seed Tenant |
-| "Review/approve pending <id>" | Review Approvals |
+| "Seed/set up a fresh tenant…" | Seed Tenant |
+| "Upload all the implementation workbooks…" | Seed Tenant |
+| "Review/approve pending requests…" | Review Approvals |
 
 ### By Task Type
 
@@ -183,8 +186,11 @@ recipes/
 │   ├── configure-info-card-styles.md
 │   ├── create-calculation.md
 │   ├── create-metric.md
+│   ├── create-narrative.md
 │   ├── create-widget-template.md
 │   ├── export-to-excel.md
+│   ├── map-metrics-to-frameworks.md
+│   ├── set-site-overrides-and-exclusions.md
 │   └── set-up-data-source.md
 └── data-management/
     ├── seed-tenant.md

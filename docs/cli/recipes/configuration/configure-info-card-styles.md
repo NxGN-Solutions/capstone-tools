@@ -118,6 +118,54 @@ With `showLabel: true` the card also writes the reading after the direction
 word ("Up Bad"). A viewer who turns conditional formatting off sees direction
 colours only.
 
+`trend.shape` is `"Plain"` (the default when absent: the arrow and word in the
+text) or `"Pill"`: a small chip in the reading's colours that always names the
+direction, and the reading when the ranges give one ("Down · Good"), whatever
+`showLabel` says. A pill ignores the trend's own colour, fill, border and
+radius. It turns grey, keeping its words, when the ranges give no verdict,
+under `colorBy: "Direction"`, and when the viewer turns formatting off.
+
+Two settings shape how a reading looks:
+
+- `value.rangeFill: false` leaves the card's value plain: no range fill or text
+  colour behind it. The range's icon stays, and screen readers still hear the
+  range. Absent or `true` paints the fill, as before. Only `value` takes
+  `rangeFill`.
+- `reading.shape` sets how a `#reading` token looks: `"Chip"` (the default
+  when absent: the reading's icon and word on its light fill) or `"Plain"`
+  (the icon and word in the reading's colour, no fill). `reading` takes only
+  `shape`; its colours always come from the ranges. With formatting off, a
+  chip turns grey and keeps its word.
+
+```json
+"styleConfiguration": {
+  "value": { "rangeFill": false },
+  "reading": { "shape": "Chip" },
+  "trend": { "shape": "Pill" }
+}
+```
+
+`trendLine` styles the small trend lines under the card's values (a value gets
+one through its `dataItems[].trendLine`; see the widget template recipe):
+
+- `colorBy`: `"Range"` (the default when absent) draws each part of a line in
+  the colour its metric's range gives that period, in the range's solid colour
+  (`danger-subtle` draws as `danger`); a part whose range has no colour takes
+  `lineColor`. `"Single"` draws the whole line and its end dot in `lineColor`.
+  With formatting off, a line is always one colour.
+- `lineColor`: a registry token or safe hex; absent is `info`.
+- `targetColor`: the dashed target line's colour; absent is `text-muted`.
+- `width`: `"Thin"`, `"Regular"` (the default when absent) or `"Bold"`.
+
+```json
+"styleConfiguration": {
+  "trendLine": { "colorBy": "Single", "lineColor": "primary", "width": "Bold" }
+}
+```
+
+The dashboard downloads (PDF, Word, PowerPoint, including a CLI download) draw
+the same line as a small picture with its period range in words under it.
+
 Style values are checked by `lint`, `create`, `save` and the Excel upload, with
 the same code and words on every channel. Each issue's `field` is
 `styleConfiguration` and its `params` carry `path` and `allowed`:

@@ -72,51 +72,35 @@ No parameters.
 
 ### `model_metrics_list`
 
-List metrics in the Capstone model. Returns metric hierarchy with names, types, units, and parent relationships.
+List metrics as formatted text: name (with the friendly name when there is one), type, discipline,
+unit and precision, data interval, calculation phase, org and time aggregation, formula and ID.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `search` | string | No | Search by metric name (case-insensitive substring match) |
-| `metricType` | string | No | Filter by type: `input`, `calculation`, or omit for all |
+| `metricType` | string | No | Filter by type: `input`, `calculation` (or `calc`), or omit for all. Any other value also lists all metrics. |
 | `disciplineId` | string (ID) | No | Filter by discipline ID |
-| `limit` | int | No | Maximum results (default: 100) |
+| `limit` | int | No | Maximum results, 1 to 1000 (default: 500). A value outside that range returns an error. |
 
-**Returns:** Tree grid of metrics with name, type (Input/Calculation), discipline, unit of measure, data interval, and calculation details.
+**Returns:** Formatted text (not JSON), one metric per line, from `POST Model/Metrics/GetTreeGridList`:
 
-**Response structure:**
-```json
-{
-  "gridRows": [
-    {
-      "id": "<id>",
-      "name": "Electricity Consumption",
-      "path": "Electricity Consumption",
-      "metricType": "Input",
-      "discipline": { "id": "...", "name": "Environmental", "path": "Environmental" },
-      "unitOfMeasureName": "kWh",
-      "dataIntervalName": "Month",
-      "precision": 2,
-      "formula": null,
-      "calculationPhase": null,
-      "orgStructureAggregationMethod": { "id": 0, "name": "Sum" },
-      "timePeriodAggregationMethod": { "id": 1, "name": "Sum" }
-    },
-    {
-      "id": "<id>",
-      "name": "Total Energy",
-      "path": "Energy > Total Energy",
-      "metricType": "Calculation",
-      "discipline": { "id": "...", "name": "Environmental", "path": "Environmental" },
-      "unitOfMeasureName": "kWh",
-      "dataIntervalName": "Month",
-      "precision": 2,
-      "formula": "SUM(Electricity, Gas, Diesel)",
-      "calculationPhase": { "id": 1, "name": "Phase 2" },
-      "orgStructureAggregationMethod": { "id": 0, "name": "Sum" },
-      "timePeriodAggregationMethod": { "id": 1, "name": "Sum" }
-    }
-  ]
-}
+- a summary line with the number of metrics and how many are inputs and calculations;
+- a `Disciplines:` line with the number of metrics in each discipline;
+- a `Name | Type | Discipline | Unit | Interval | Phase | OrgAgg | TimeAgg | Formula | ID` header and one row per
+  metric. Type is `Input` or `Calc`; Unit shows the precision as `(p2)`; Phase is `Before Aggregations` or
+  `After Aggregations` for a calculation and empty for an input. A metric with a friendly name shows it after its
+  name as `[Friendly: …]`. A formula is printed on one line.
+
+When the number of rows reaches `limit`, a closing line says only the first `limit` results are shown.
+
+Example:
+```
+Metrics (3 items: 2 Input, 1 Calculation)
+Disciplines: Energy (3)
+Name | Type | Discipline | Unit | Interval | Phase | OrgAgg | TimeAgg | Formula | ID
+Electricity Consumption [Friendly: Electricity used] | Input | Energy | kWh (p2) | Month |  | Sum | Sum |  | <id>
+Diesel Consumption | Input | Energy | kWh (p2) | Month |  | Sum | Sum |  | <id>
+Total Energy | Calc | Energy | kWh (p2) | Month | Before Aggregations | Sum | Sum | [Electricity Consumption] + [Diesel Consumption] | <id>
 ```
 
 > **Tip:** Inputs and Calculations are **types of Metrics**, not separate entities. Use the `metricType` parameter to filter.
@@ -125,43 +109,45 @@ List metrics in the Capstone model. Returns metric hierarchy with names, types, 
 
 ### `model_metrics_get`
 
-Get full details for a single metric including formula, aggregation settings, and exclusions.
+Get the details of a single metric: discipline, metric type, formula and calculation phase, unit, interval,
+precision and aggregation methods.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `metricId` | string (ID) | Yes | Metric ID to retrieve |
+| `id` | string (ID) | Yes | Metric ID to retrieve (from `model_metrics_list`) |
 
-**Returns:** Formatted metric details including type, discipline, unit of measure, data interval, precision, and editability. Uses `POST Model/Metrics/GetTreeGridList` internally and filters client-side.
+**Returns:** Formatted metric details (not JSON). It reads `POST Model/Metrics/GetTreeGridList` and finds the metric
+in that one page, so it only finds a metric among the first 1000 metrics of the workspace. A metric past that
+returns "Metric not found".
 
-**Note:** Output is formatted text (not JSON). Example:
+`Type:` prints `Metric`; whether it is an input or a calculation is the `Metric Type` line. `Friendly Name`,
+`Formula`, `Calculation Phase` and the aggregation lines appear only when the metric has them. Example for a calculation:
 ```
-Metric: Electricity Consumption
+Metric: Energy Intensity
+Friendly Name: Energy per tonne
 ==============================
 
 ID: <id>
-Type: Input
+Type: Metric
 
 Classification:
-  Discipline: Environmental
-  Discipline Path: Environmental
+  Discipline: Energy
+  Discipline Path: Energy
+  Metric Type: Calculation
+  Formula: DIV([Total Energy], [Production], null)
+  Calculation Phase: After Aggregations
 
 Measurement:
-  Unit of Measure: kWh
+  Unit of Measure: kWh/t
   Data Interval: Month
   Precision: 2 decimal places
+  Org Aggregation: Average
+  Time Aggregation: Sum
 
 Editable: Yes
-
-Tree Path: Energy > Electricity Consumption
 ```
 
-**For Calculation metrics, the formula field is populated:**
-```json
-{
-  "formula": "IF [Total Denominator] <> 0 THEN [Total Numerator] / [Total Denominator] ELSE 0",
-  "calculationPhase": { "id": 1, "name": "After Aggregations" }
-}
-```
+An input prints `Metric Type: Input` and has no `Formula` or `Calculation Phase` line.
 
 ---
 
@@ -374,7 +360,7 @@ Query raw input data (manually entered or imported values) with validation statu
 | `periodType` | string | No | `month`, `quarter`, or `year` — alternative to `timePeriodNames` |
 | `periodCount` | int | No | Number of recent periods (default: 4, used with `periodType`) |
 | `dataInterval` | int | No | Day=0, Week=1, Month=2 (default), Quarter=3, Year=4 |
-| `orgNodeIds` | string | No | Comma-separated org node IDs. Held inside the template's Limit to org nodes (inside its defaults when `showOrgNodeFilter` is false); omit to use the template defaults |
+| `orgNodeIds` | string | No | Comma-separated org node IDs, each that org node only (not its descendants). Held inside the template's Limit to org nodes (inside its defaults when `showOrgNodeFilter` is false); omit to use the template defaults (there is no All sites switch). The template's site attribute filter then keeps matching org nodes plus their ancestors among these |
 | `disciplineNodeIds` | string | No | Comma-separated discipline IDs, held inside the template's Limit to disciplines the same way |
 | `frameworkNodeIds` | string | No | Comma-separated framework IDs, held inside the template's Limit to frameworks the same way |
 | `metricNames` | string | No | Include only metrics matching these names (comma-separated, case-insensitive substring match, e.g. `Revenue,Profit`) |
@@ -489,7 +475,7 @@ Save input values (batch upsert). Uses business-key matching — zero IDs resolv
 | `periodType` | string | No | `month`, `quarter`, or `year` — alternative to `timePeriodNames` |
 | `periodCount` | int | No | Number of recent periods (default: 4, used with `periodType`) |
 | `dataInterval` | int | No | Day=0, Week=1, Month=2 (default), Quarter=3, Year=4 |
-| `orgNodeIds` | string | No | Comma-separated org node IDs. Held inside the template's Limit to org nodes (inside its defaults when `showOrgNodeFilter` is false); omit to use the template defaults |
+| `orgNodeIds` | string | No | Comma-separated org node IDs, each that org node only (not its descendants). Held inside the template's Limit to org nodes (inside its defaults when `showOrgNodeFilter` is false); omit to use the template defaults (there is no All sites switch). The template's site attribute filter then keeps matching org nodes plus their ancestors among these |
 | `orgNodeTemplateKey` | string | No | Org structure: an org node template ID or `physical`; omit for the template's default structure. Only templates with `showOrgNodeTemplateFilter: true` can switch, and the key must be one of their allowed structures (see `templates_reports_get`); any other key returns no rows. An inline `templateJson` needs `showOrgNodeTemplateFilter: true` to switch. `orgNodeIds` must belong to the chosen structure |
 | `disciplineNodeIds` | string | No | Comma-separated discipline IDs, held inside the template's Limit to disciplines the same way |
 | `frameworkNodeIds` | string | No | Comma-separated framework IDs, held inside the template's Limit to frameworks the same way |
@@ -686,6 +672,8 @@ The table render endpoint behind `apps_widget_table` (`Reporting/Widgets/GetTabl
 
 `apps_widget_table` renders a table with periods as rows one row per row and period, with a Period column before the metric columns, as the dashboard does. Column headers name their column groups first when a level is on columns.
 
+`apps_widget_table` renders a matrix table (HB-716) with the row attribute and period over the row labels, one column per column value and, with the widget's conditional formatting on, only the rows and columns with a value off target, plus a line naming the ones it hides.
+
 ---
 
 ## Notifications (1 tool)
@@ -796,7 +784,7 @@ Get detailed configuration of a specific report template.
 |-----------|------|----------|-------------|
 | `id` | string (ID) | Yes | Report template ID |
 
-**Returns:** Template configuration including `Filed Under` (the discipline the template is filed under in the template list, `-` when unfiled), `Card` (the gallery card look: icon, colour and image file name; `-` when none), filters (discipline, framework, metric type), the Limit to lists (`Org Nodes (Limit to)`, `Disciplines (Limit to)`, `Frameworks (Limit to)`) and the Default lists (`Default Org Nodes`, `Default Disciplines`, `Default Frameworks`), included metrics, plus `showOnlyRowsWithValues` and `showRowsWithValuesFilter` (viewers can switch between all rows and rows with values), and the allowed grouping levels with `showDataGroupingFilter` (viewers can regroup by those levels in any order; `data_computedValues_list` always uses the default grouping), and `Column Levels`: the grouping levels placed on columns (`-` when every level is on rows). It also prints the `Org Structure` (the default structure; physical when none is set) and `showOrgNodeTemplateFilter` (Fixed, or viewers can switch). When viewers can switch, it lists the allowed structures (`Org Structures (Limit to)`; none means every structure the viewer can access) and `Allow Physical Structure`, and the call example includes `orgNodeTemplateKey`. `Measure` gives what the cells show: Value, Capture or Validation completion (see `data_computedValues_list`); on a completion template it also gives its completion bands (for example "below 40%: danger-subtle; 40% to 90%: warning-subtle; 90% and up: success-subtle"), with "(defaults)" when the template stores none. `Show Change Requests` (the report grid marks cells with a pending change request) and `Allow Change Requests Toggle` (viewers get a Change Requests switch); both default to false.
+**Returns:** Template configuration including `Filed Under` (the discipline the template is filed under in the template list, `-` when unfiled), `Card` (the gallery card look: icon, colour and image file name; `-` when none), filters (discipline, framework, metric type), the Limit to lists (`Org Nodes (Limit to)`, `Disciplines (Limit to)`, `Frameworks (Limit to)`) and the Default lists (`Default Org Nodes`, `Default Disciplines`, `Default Frameworks`), included metrics, plus `showOnlyRowsWithValues` and `showRowsWithValuesFilter` (viewers can switch between all rows and rows with values), and the allowed grouping levels with `showDataGroupingFilter` (viewers can regroup by those levels in any order; `data_computedValues_list` always uses the default grouping), and `Column Levels`: the grouping levels placed on columns (`-` when every level is on rows). It also prints the `Org Structure` (the default structure; physical when none is set) and `showOrgNodeTemplateFilter` (Fixed, or viewers can switch). When viewers can switch, it lists the allowed structures (`Org Structures (Limit to)`; none means every structure the viewer can access) and `Allow Physical Structure`, and the call example includes `orgNodeTemplateKey`. `Measure` gives what the cells show: Value, Capture or Validation completion (see `data_computedValues_list`); on a completion template it also gives its completion bands (for example "below 40%: danger-subtle; 40% to 90%: warning-subtle; 90% and up: success-subtle"), with "(defaults)" when the template stores none. `Opens On` (the period viewers open on, printed as `Opens On: <name> (ID: <id>)`, for example `Latest Completed (ID: 0)`), `Row Order` (sites ordered by one metric's figure, printed as `Row Order: <metric> (ID: <id>), highest first, period offset 0`, or `Row Order: Name` for name order; `templates_reports_save` takes it as `rowOrder`), `Show Change Requests` (the report grid marks cells with a pending change request) and `Allow Change Requests Toggle` (viewers get a Change Requests switch); both default to false.
 
 ---
 
@@ -931,7 +919,7 @@ Render a bar/line/area chart as interactive HTML (Chart.js). Shows trends, time 
 | `endDate` | string | Yes | End date (ISO format) |
 | `timePeriodType` | string | No | Period type (default: `month`) |
 
-**Returns:** HTML with Chart.js bar/line/column chart. An axis with a major step labels every step, as the dashboard does, when that gives at most 50 steps; Chart.js draws no minor ticks between them. A bridge (`chartKind` Bridge) draws as floating bars, From bar to To bar, in the colours the server gave each bar; the tooltip shows a step's change, signed. `apps_dashboard_render` draws a bridge widget the same way.
+**Returns:** HTML with Chart.js bar/line/column chart. An axis with a major step labels every step, as the dashboard does, when that gives at most 50 steps; Chart.js draws no minor ticks between them. A bridge (`chartKind` Bridge) draws as floating bars, From bar to To bar, in the colours the server gave each bar; the tooltip shows a step's change, signed. `apps_dashboard_render` draws a bridge widget the same way. A bullet (`chartKind` Bullet) draws sideways, a row per metric: its ranges in their colours, its value as a bar and a tick at each target, each row on its own scale from zero; the tooltip shows the value, target and distance to it. `apps_dashboard_render` draws a bullet widget the same way.
 
 ---
 
@@ -960,6 +948,8 @@ InfoCard, TextBlock and Table text is resolved by the API; MCP renders the resul
 |-------|---------|
 | `[metric-guid]`, `[metric-guid]\|-1\|` | Metric value, optionally offset by widget periods |
 | `#trend[metric-guid]` | Metric value with trend direction |
+| `#reading[metric-guid]` | The metric's range reading (Good, Watch or Bad, or the card's words), drawn as a chip; nothing without a verdict |
+| `#list[good]`, `#list[watch]`, `#list[bad]` | An info card's own metrics in that reading (InfoCard title, description and footnote only) |
 | `@[period]`, `@[period:-1]` | Period label |
 | `{narrative-guid}`, `{narrative-guid}\|-1\|` | Narrative text for the selected org unit (TextBlock title/subtitle/description/footnote, and InfoCard and Table title/description/footnote only; no `#trend`) |
 
@@ -1110,7 +1100,7 @@ it, so an update that leaves it out clears it: send back the `discipline` that `
   `valueSelectionConfig`, which controls filtering/ranking/diagnostics.
 - **XYChart** (`widgetType.id: 2`): Data items require `xyChartWidgetTemplateDataItemType` with `id`
 - **InfoCard** (`widgetType.id: 0`): Optional `showDataIntervalFilter`, as on a Table: `true` follows the dashboard's interval with `dataInterval` as the default, `false` fixes `dataInterval` (lint error `IntervalFixedNeedsInterval` without one); omitted on create, the card follows exactly when it has no `dataInterval`. Row `dataPeriodStart` and text-token offsets count in the interval the card reads at, unconverted
-- **Table** (`widgetType.id: 4`): Also requires `dataGrouping` (`0` None, `1` OrgNode, `2` Discipline, `3` Framework). Rows come from `dataItems` (Static metric selection) or the metric scope filters (Dynamic); optional `additionalDataGrouping` (0–2 Then By levels), `narratives`, `showMetricValue`, `showMetricsInColumns` (needs a grouping, or `showTimePeriodsInRows`), `showTimePeriodsInRows` (one row per period; needs `showMetricsInColumns`), `columnDataGroupingLevels` (grouping levels shown on columns; the layout must keep a row and a column), `metricPropertyColumns`, `metricAttributeTypeIds`, `metricTooltipProperties` and `metricTooltipAttributeTypeIds` (the metric-name tooltip), `missingValuePlaceholder`, `styleConfiguration` and `showDataIntervalFilter` (true follows the dashboard's interval with `dataInterval` as the default; false fixes `dataInterval` and needs one, `IntervalFixedNeedsInterval`; omitted on create follows exactly when `dataInterval` is null). Order and limit (`valueSelectionConfig`) needs OrgNode in the grouping. An update that leaves out the four layout and tooltip fields or `showDataIntervalFilter` keeps their stored values
+- **Table** (`widgetType.id: 4`): Also requires `dataGrouping` (`0` None, `1` OrgNode, `2` Discipline, `3` Framework). Rows come from `dataItems` (Static metric selection) or the metric scope filters (Dynamic); optional `additionalDataGrouping` (0–2 Then By levels), `narratives`, `showMetricValue`, `showMetricsInColumns` (needs a grouping, or `showTimePeriodsInRows`), `showTimePeriodsInRows` (one row per period; needs `showMetricsInColumns`), `columnDataGroupingLevels` (grouping levels shown on columns; the layout must keep a row and a column), `metricPropertyColumns`, `metricAttributeTypeIds`, `metricTooltipProperties` and `metricTooltipAttributeTypeIds` (the metric-name tooltip), `showAgainstTarget` (Target, Variance and an inline bar per row against the row's `dataItems[].targetMetric`, else where its ranges turn good; needs one value per row; a `targetMetric` without it is refused, `TableTargetMetricNeedsAgainstTarget`), `missingValuePlaceholder`, `styleConfiguration` and `showDataIntervalFilter` (true follows the dashboard's interval with `dataInterval` as the default; false fixes `dataInterval` and needs one, `IntervalFixedNeedsInterval`; omitted on create follows exactly when `dataInterval` is null). Order and limit (`valueSelectionConfig`) needs OrgNode in the grouping. An update that leaves out the four layout and tooltip fields or `showDataIntervalFilter` keeps their stored values
 - **TextBlock** (`widgetType.id: 6`): Requires at least one non-blank `title`, `subtitle`, `description`, or `footnote` (`TextBlockTextRequired`); omit `dataItems` (metrics and narratives are discovered from text tokens). Optional `showDataIntervalFilter`, as on an InfoCard: `true` follows the dashboard's interval with `dataInterval` as the default, `false` fixes `dataInterval`; omitted on create, the text block follows exactly when it has no `dataInterval`. Token errors use the `WIDGET_TOKEN_*` codes, with the slot as `field` and the token as `params.key`
 - **All data items** need `metric` (with `id`) and `metricPartitioningMode` (with `id`)
 
@@ -1151,7 +1141,7 @@ If the config contains an `id` field, it must match the `id` parameter or be the
 
 #### `templates_widgets_lint`
 
-Check a widget template without saving it. Errors are exactly what saving would reject; warnings and notes never block a save. Each issue carries a code, for example `NameRequired`, `NameDuplicate`, `MetricsRequired`, `NarrativesRequired`, `FrameworkGroupingNeedsMatching`, `OrgNodeAttributeFilterIncomplete` or `UnknownMetrics`. A table saved before these checks that already breaks `MetricsRequired` or `NarrativesRequired` gets a warning instead, so it still saves; a new break, and any other rule, is an error. An info card reports `DataItemDuplicate` (the same metric twice with the same period, sites and combining; a warning when the saved card already repeats it), `UnknownMetrics` and `MetricNotViewable` on a row, `StyleSlotValueInvalid` and `StyleSlotPropertyUnsupported` (with `path` and `allowed`), the warnings `DataItemLabelDuplicate`, `DataItemWindowSinglePeriod` and `TrendIconWithoutLabel`, and the notes `OverrideFieldsCleared` (a filtered card's row keeps only its label, number format and bands) and `TrendRangesGiveNoVerdict` (a `#trend` coloured by direction because its metric's ranges give no verdict; an info card or text block). A pie reports `PieChartTypeRequired`, the centre codes (`PieCenterNeedsDonut`, `PieCenterModeReserved`, `PieCenterFieldsNeedMode`, `PieCenterTextRequired`, `PieCenterFieldNotForMode`, `PieCenterMetricRequired`, `PieCenterMetricNotInPie`, `PieCenterShareAlwaysFull`), `PieOtherThresholdInvalid`, `EnumValueInvalid`, `TimePeriodAggregationRequired` (a warning on a pie already saved without a method), `UnknownMetrics` and `MetricNotViewable` on a slice or `centerMetricId`, and the notes `PieCenterNumberFormatFolded` and `PieSliceBandsFolded` (what save removes). Each code has one English message, the same on every channel.
+Check a widget template without saving it. Errors are exactly what saving would reject; warnings and notes never block a save. Each issue carries a code, for example `NameRequired`, `NameDuplicate`, `MetricsRequired`, `FrameworkGroupingNeedsMatching`, `OrgNodeAttributeFilterIncomplete` or `UnknownMetrics`. A table saved before these checks that already breaks `MetricsRequired` gets a warning instead, so it still saves; a new break, and any other rule, is an error. An info card reports `DataItemDuplicate` (the same metric twice with the same period, sites and combining; a warning when the saved card already repeats it), `UnknownMetrics` and `MetricNotViewable` on a row, `StyleSlotValueInvalid` and `StyleSlotPropertyUnsupported` (with `path` and `allowed`), the warnings `DataItemLabelDuplicate`, `DataItemWindowSinglePeriod` and `TrendIconWithoutLabel`, the table notes `RowTypesExcludeBoundNarratives` (narratives off: save clears the picked narratives and narrative filters) and `NarrativesRequired` (an older "Only these" with nothing picked: save switches narratives off), and the notes `OverrideFieldsCleared` (a filtered card's row keeps only its label, number format and bands) and `TrendRangesGiveNoVerdict` (a `#trend` coloured by direction because its metric's ranges give no verdict; an info card or text block) and `ReadingRangesGiveNoVerdict` (a `#reading` that shows nothing for the same reason). A pie reports `PieChartTypeRequired`, the centre codes (`PieCenterNeedsDonut`, `PieCenterModeReserved`, `PieCenterFieldsNeedMode`, `PieCenterTextRequired`, `PieCenterFieldNotForMode`, `PieCenterMetricRequired`, `PieCenterMetricNotInPie`, `PieCenterShareAlwaysFull`), `PieOtherThresholdInvalid`, `EnumValueInvalid`, `TimePeriodAggregationRequired` (a warning on a pie already saved without a method), `UnknownMetrics` and `MetricNotViewable` on a slice or `centerMetricId`, and the notes `PieCenterNumberFormatFolded` and `PieSliceBandsFolded` (what save removes). Each code has one English message, the same on every channel.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -1214,6 +1204,10 @@ Optional: `showDataGroupingFilter` (bool) and `allowedDataGroupingLevels` (list 
 
 `orgNodes`, `disciplines` and `frameworks` are the Limit to lists (no viewer reaches outside them); `defaultOrgNodes`, `defaultDisciplines` and `defaultFrameworks` are the starting picks and must sit inside the matching Limit to list (`DefaultOutsideLimit`). When rows are grouped without Org Node, or viewers can change the grouping, a fixed site filter (`showOrgNodeFilter` false) must resolve to exactly one org node, the single default or else the single Limit to pick (`SingleOrgNodeRequired`); an open one may have at most one default org node (`SingleDefaultOrgNodeRequired`).
 
+`openingPeriod` (optional, `{id}`: 0 = Latest completed period, the default; 1 = Current period; 2 = Viewer picks) sets the period viewers open on. An id outside 0 to 2 is refused ("Opens on must be Latest completed period, Current period or Viewer picks.").
+
+`rowOrder` (optional) opens a value report with its sites ordered by one metric's figure instead of by name: `{"metric":{"id":"<metric id>"},"timePeriodOffset":0,"highestFirst":true}`. `timePeriodOffset` counts back from the latest period with figures for that metric (`0`) to `-11`. The metric must be one the report shows (listed, or matched by its filters); Site must be a row level with no Discipline or Framework level above it; progress reports cannot use it. A breach is refused with the rule's message. Leave it out, or send `null`, for name order.
+
 `orgNodeTemplate` (`{id}`, null = physical) is the default org structure; site picks must belong to it (`SiteNotInStructure`). Set `showOrgNodeTemplateFilter: true` to let viewers switch between `orgNodeTemplates` (`[{id}]`; empty = every structure the viewer can access) plus the physical structure when `allowPhysicalStructure` is true (default). The default must be one of them (`DefaultStructureOutsideLimit`). While switchable, `orgNodes` must be empty (`SiteLimitRequiresFixedStructure`), a fixed site filter can't have `defaultOrgNodes` (`FixedSitesRequireFixedStructure`), and rows grouped without Org Node, or a grouping viewers can change, need `showOrgNodeFilter: true` (`SwitchableStructureRequiresOpenSites`). Open-site `defaultOrgNodes` apply to the default structure only; other structures start at their root.
 
 **Returns:** Success message with the new template ID and name, followed by the template's lint warnings when there are any (see [Lint warnings](#report-template-lint-warnings)).
@@ -1231,15 +1225,17 @@ Update an existing report template by ID. Same required fields as `templates_rep
 
 If the config contains an `id` field, it must match the `id` parameter or be the empty ID.
 
+A save that leaves out `rowOrder` puts the report back in name order, so send the stored value back (from `templates_reports_get`) to keep it.
+
 **Returns:** Success message with the updated template ID and name, followed by the template's lint warnings when there are any.
 
 <a id="report-template-lint-warnings"></a>
-**Lint warnings.** After a successful create or save, the tool calls `POST Templates/SpreadsheetReportTemplates/Lint` and appends each warning as `- [Code] field: message` under `Warnings (saved anyway; fix these so the rows show):`. Warnings never block the save. Codes:
+**Lint warnings.** After a successful create or save, the tool calls `POST Templates/SpreadsheetReportTemplates/Lint` and appends each warning as `- [Code] field: message` under `Warnings (saved anyway; fix these so the rows show):`, and each row-type note under `Cleared because a row type is off:`. Neither blocks the save. Codes:
 
 | Code | Meaning |
 |------|---------|
-| `RowTypesExcludeBoundNarratives` | Narratives are bound but Narrative is not in `includedDataTypes` (empty means every type). |
-| `RowTypesExcludeBoundCalculations` | Calculation metrics are bound but Calculation is not in `includedDataTypes`. |
+| `RowTypesExcludeBoundNarratives` | Listed under `Cleared because a row type is off:` — narratives were picked or filtered but Narrative is not in `includedDataTypes`, so `save` cleared them. |
+| `RowTypesExcludeBoundCalculations` | Listed under `Cleared because a row type is off:` — calculation metrics were picked but Calculation is not in `includedDataTypes`, so `save` dropped them. |
 | `SiteDefaultMissing` | The site filter is open and single-select with several sites in its Limit to and no default, so viewers start with no site. |
 | `IntervalNotSet` | `dataInterval` is empty, so the template shows days. |
 | `NarrativesOutsideIntervalOrScope` | Bound narratives no longer match `dataInterval`, the Limit to `orgNodes` or the Limit to `disciplines`. |
@@ -1353,6 +1349,8 @@ Dashboard layout metadata uses the same JSON contract as the CLI and API. `dashb
 
 Safe colors are named tokens, `#rgb`, `#rrggbb`, `#rrggbbaa`, bounded `rgb(...)`/`rgba(...)`, or `var(--token-name)`. Structured lengths are JSON objects with numeric `value` or side values and `unit: {"id": 0, "name": "Px"}` or `unit: {"id": 1, "name": "Rem"}`.
 
+Optional `openingPeriod` (`{id}`: 0 = Latest completed period, the default; 1 = Current period; 2 = Viewer picks) sets the period viewers open on, at the dashboard's `defaultDataInterval` (Year when none). An id outside 0 to 2 is refused.
+
 **Returns:** Success message with the new dashboard ID and name.
 
 ---
@@ -1373,7 +1371,7 @@ Update an existing dashboard template by ID.
 | `id` | string (ID) | Yes | Dashboard template ID to update |
 | `config` | string (JSON) | Yes | **Complete** dashboard template config — must include ALL tree items |
 
-If the config contains an `id` field, it must match the `id` parameter or be the empty ID.
+If the config contains an `id` field, it must match the `id` parameter or be the empty ID. `openingPeriod` is optional as on create; `templates_dashboards_get` returns it, so the get-merge-save flow keeps it.
 
 **Returns:** Success message with the updated dashboard ID and name.
 
@@ -1476,13 +1474,13 @@ Show a tenant's AI usage: requests, tokens and failures, grouped by day, feature
 
 ### `system_configuration_history_list`
 
-List configuration changes, newest first: who changed which input, calculation, site, discipline, framework node or
-template, when, how (Web, Excel upload, CLI, API key, Integration), and the value before and after. Read-only; needs
+List configuration changes, newest first: who changed which setup item (metrics, narratives, sites, templates, users,
+tenant settings and the other types below), when, how (Web, Excel upload, CLI, API key, Integration), and the value before and after. Read-only; needs
 the Configuration History view permission.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `itemType` | string | No | `Input`, `Calculation`, `OrgNode`, `DisciplineNode`, `FrameworkNode`, `SpreadsheetCaptureTemplate`, `SpreadsheetReportTemplate`, `WidgetTemplate` or `DashboardTemplate` |
+| `itemType` | string | No | `Input`, `Calculation`, `OrgNode`, `DisciplineNode`, `FrameworkNode`, `SpreadsheetCaptureTemplate`, `SpreadsheetReportTemplate`, `WidgetTemplate`, `DashboardTemplate`, `Narrative`, `AttributeType`, `UnitOfMeasure`, `OrgNodeTemplate`, `NotificationRule`, `NotificationTemplate`, `User`, `Role`, `TenantSettings`, `DataSource`, `ApiKey`, `DataExport` or `Translation` |
 | `itemId` | string (ID) | No | Only this item's changes |
 | `since` | string | No | First day (ISO `yyyy-MM-dd`, UTC) |
 | `until` | string | No | Last day (ISO `yyyy-MM-dd`, UTC), included |

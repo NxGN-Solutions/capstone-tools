@@ -37,23 +37,24 @@
 
 | ID | Name | Use When |
 |----|------|----------|
-| 0 | Before Aggregations | Compute at leaf nodes, then aggregate. Use for conversions, site-level rates |
+| 0 | Before Aggregations | Compute at every org node and period at the data interval, then combine the results with its org and time aggregation methods. Use for conversions, site-level rates |
 | 1 | After Aggregations | Compute after rollup. Use for ratios of aggregated totals, company-wide rates |
 
 > **Phase matters for accuracy:** A ratio like "cost per unit" should be calculated After Aggregations — otherwise you'd average site-level ratios instead of dividing total cost by total units.
 
 ### Org Structure Aggregation Methods
 
-How metric values combine up the org hierarchy:
+How metric values combine up the org hierarchy. Values can be captured at any org node, not only at the lowest sites,
+and each level combines its direct children's results with the node's own value:
 
 | ID | Name | Use When |
 |----|------|----------|
-| 0 | Sum | Values add up (consumption, cost, throughput) |
-| 1 | Average | Values average across children (rates, scores, percentages) |
-| 2 | Count | Count of non-null child values |
+| 0 | Sum | Values add up (consumption, cost, throughput): the children's values plus the node's own value |
+| 1 | Average | Values average across the direct children and the node's own value (rates, scores, percentages). Higher up it is an average of averages, not weighted by sites |
+| 2 | Count | The number of direct children with a value, plus 1 if the node has its own value. One level above the sites it counts children with data (for example regions), not sites |
 | 3 | None | Node-specific, doesn't roll up |
-| 4 | Roll Up | Uses first non-null child value |
-| 5 | Roll Down | Cascades parent value to children (assumptions, targets) |
+| 4 | Roll Up | A child's value if any child has one (which child is not guaranteed), else the node's own value |
+| 5 | Roll Down | The node's own value, else the nearest ancestor's value (assumptions, targets) |
 
 ### Time Period Aggregation Methods
 
@@ -92,10 +93,10 @@ Understanding these patterns helps interpret computed values correctly:
 | **Rates/Scores (%)** | Average | Average | OEE percentage, safety scores |
 | **Assumptions** | Roll Down | Average | Budget assumptions: set at parent, inherited |
 | **Targets** | Roll Down | Average | Annual targets: set once, cascade down |
-| **Per-unit ratios** | None | None | Cost per unit: recomputed from aggregated inputs |
+| **Per-unit ratios** | Average | Not used | Cost per unit: an After Aggregations calculation, worked out again from totals at every site and interval. Average is used only when a widget combines several selected sites (a centre value, an XY chart across sites) |
 | **Headcount/Balance** | Sum or None | Last Value | Point-in-time snapshots |
 
-> **Interpretation guide:** When analyzing data, check the aggregation method to understand what a value means at different org levels. A "Sum" metric at a parent node is the total of all children. An "Average" metric is the mean across children.
+> **Interpretation guide:** When analyzing data, check the aggregation method to understand what a value means at different org levels. A "Sum" metric at a parent node is the total of its children plus its own value. An "Average" metric is the mean of its direct children and its own value.
 
 ---
 
@@ -142,18 +143,19 @@ Use `data_availability` to find which periods have data.
 
 ### Metric Hierarchy
 
-Metrics form a tree structure:
+Metrics are a flat list grouped by discipline; inputs and calculations sit side by side:
 
 ```
-Root Category (Discipline)
-├── Input Metric A (manual data entry)
-├── Input Metric B (manual data entry)
-└── Calculation Metric C (formula: [A] + [B])
-    └── Sub-calculation D (formula: [C] / [E])
+Discipline (for example Energy)
+├── Input Metric A (captured)
+├── Input Metric B (captured)
+├── Calculation Metric C (formula: [A] + [B])
+└── Calculation Metric D (formula: [C] / [E])
 ```
 
-- **Input metrics** are leaf nodes where data is captured
-- **Calculation metrics** derive values from formulas referencing other metrics
+- **Input metrics** hold the values that are captured
+- **Calculation metrics** derive values from formulas referencing other metrics. A formula reference is a dependency,
+  not a parent-child structure: metrics have no parents or children of their own
 - Formulas use `[Metric Name]` or `[ID]` syntax
 
 ### Org Node Hierarchy
