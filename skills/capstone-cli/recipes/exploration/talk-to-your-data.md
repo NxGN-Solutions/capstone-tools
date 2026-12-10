@@ -93,7 +93,31 @@ Would you like me to check input values directly instead?"
 
 ---
 
-### Step 5: Get Computed Values
+### Step 5: Find Where the Data Starts and Ends
+
+**Purpose:** See the first and last period with data before choosing `--periods`. Periods between them are
+listed even when they hold no data.
+
+**Command:**
+```bash
+cap data availability \
+  --data-interval quarter \
+  --org-nodes <org-node-ids> \
+  --json
+```
+
+`--data-interval` defaults to `month`; `--org-nodes` is optional. `data.availablePeriods[]` lists the periods with
+data (`name`, `startDate`, `endDate`). Pick the `--periods` names from those periods, checked against
+`cap data time-periods list --data-interval quarter --json`, which lists the names reporting commands accept.
+
+**If no periods have data:**
+```
+"I couldn't find any [interval] data for these locations yet."
+```
+
+---
+
+### Step 6: Get Computed Values
 
 **Purpose:** Retrieve the aggregated data.
 
@@ -110,11 +134,11 @@ cap reporting computed-values list \
 **Required parameters:**
 - `--template` — Report template ID (from Step 4)
 - `--data-interval` — day/week/month/quarter/year
+- `--periods` — Comma-separated period names (from Step 5)
 
 **Optional filters:**
 - `--org-nodes` — Limit to specific locations
 - `--discipline-nodes` — Filter by discipline
-- `--periods` — Specific period names
 
 **If empty:**
 ```
@@ -124,7 +148,7 @@ Data may not have been entered yet, or the period may be locked."
 
 ---
 
-### Step 6: Analyze Data
+### Step 7: Analyze Data
 
 **Purpose:** Extract insights beyond raw numbers.
 
@@ -140,7 +164,7 @@ Data may not have been entered yet, or the period may be locked."
 
 ---
 
-### Step 7: Synthesize Answer
+### Step 8: Synthesize Answer
 
 **Purpose:** Present insights in conversational format.
 
@@ -176,13 +200,13 @@ First, I'll identify your emission metrics and find a suitable report template.
 
 ```bash
 cap model metrics list --json
-# Found: Total GHG Emissions (met-abc123)
+# Found: Total GHG Emissions (<metric-id>)
 
 cap templates report-templates list --json
-# Found: ESG Quarterly Report (rpt-def456) - includes emissions metrics
+# Found: ESG Quarterly Report (<report-template-id>) - includes emissions metrics
 
 cap reporting computed-values list \
-  --template rpt-def456 \
+  --template <report-template-id> \
   --data-interval month \
   --periods "Jan 2025,Feb 2025,Mar 2025" \
   --json

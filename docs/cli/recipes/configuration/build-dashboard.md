@@ -8,7 +8,7 @@
 > defines the normative shell/section/placement contracts and brand token
 > derivation this recipe's payloads should follow.
 >
-> **MCP alternative:** Dashboards can also be created and modified via MCP using the `templates_dashboards_create`, `templates_dashboards_get`, and `templates_dashboards_save` tools. See [MCP Tool Reference — Dashboard Templates](../../../mcp/reference/tools.md#dashboard-templates-4-tools).
+> **MCP alternative:** Dashboards can also be created and modified via MCP using the `templates_dashboards_create`, `templates_dashboards_get`, `templates_dashboards_save`, `templates_dashboards_lint` and `templates_dashboards_delete` tools (MCP has no rename tool; use the CLI). See [MCP Tool Reference — Dashboard Templates](../../../mcp/reference/tools.md#dashboard-templates-5-tools).
 
 ## When to Use
 
@@ -84,13 +84,13 @@ Create TextBlock widget templates for authored text areas, status notes, alerts,
 echo '{
   "name": "Total Energy | Static | Month | Card",
   "title": "Total Energy",
-  "widgetType": { "id": 0, "name": "InfoCard" },
+  "widgetType": { "id": 0, "name": "Info Card" },
   "discipline": { "id": "<energy-discipline-id>" },
   "dataRangeMode": { "id": 1, "name": "Static" },
   "dataInterval": { "id": 2, "name": "Month" },
   "metricSelectionMode": { "id": 0, "name": "Static" },
   "dataItems": [
-    { "metric": { "id": "<total-energy-id>" }, "sortOrder": 1 }
+    { "metric": { "id": "<total-energy-id>" }, "metricPartitioningMode": { "id": 0 }, "partitioningRankMode": { "id": 0 }, "dataPeriodStart": 0, "dataPeriodEnd": 0, "sortOrder": 1 }
   ]
 }' | cap templates widget-templates create --json
 # → Returns widget ID: widget-1-id
@@ -99,13 +99,13 @@ echo '{
 echo '{
   "name": "Diesel CO2e | Static | Month | Card",
   "title": "Diesel Emissions",
-  "widgetType": { "id": 0, "name": "InfoCard" },
+  "widgetType": { "id": 0, "name": "Info Card" },
   "discipline": { "id": "<emissions-discipline-id>" },
   "dataRangeMode": { "id": 1, "name": "Static" },
   "dataInterval": { "id": 2, "name": "Month" },
   "metricSelectionMode": { "id": 0, "name": "Static" },
   "dataItems": [
-    { "metric": { "id": "<diesel-co2e-id>" }, "sortOrder": 1 }
+    { "metric": { "id": "<diesel-co2e-id>" }, "metricPartitioningMode": { "id": 0 }, "partitioningRankMode": { "id": 0 }, "dataPeriodStart": 0, "dataPeriodEnd": 0, "sortOrder": 1 }
   ]
 }' | cap templates widget-templates create --json
 # → Returns widget ID: widget-2-id
@@ -194,7 +194,7 @@ cat <<'EOF' | cap templates dashboard-templates create --json
       "sortOrder": 1,
       "parent": { "id": "<id>", "path": "Overview" },
       "widgetTemplate": { "id": "<widget-1-id>" },
-      "widgetType": { "id": 0, "name": "InfoCard" },
+      "widgetType": { "id": 0, "name": "Info Card" },
       "widgetSize": { "id": 2, "name": "50%" },
       "placementLayout": {
         "widthBehavior": { "id": 0, "name": "WidgetSizeDefault" },
@@ -209,7 +209,7 @@ cat <<'EOF' | cap templates dashboard-templates create --json
       "sortOrder": 2,
       "parent": { "id": "<id>", "path": "Overview" },
       "widgetTemplate": { "id": "<widget-2-id>" },
-      "widgetType": { "id": 0, "name": "InfoCard" },
+      "widgetType": { "id": 0, "name": "Info Card" },
       "widgetSize": { "id": 2, "name": "50%" }
     },
     {
@@ -220,7 +220,7 @@ cat <<'EOF' | cap templates dashboard-templates create --json
       "sortOrder": 3,
       "parent": { "id": "<id>", "path": "Overview" },
       "widgetTemplate": { "id": "<widget-3-id>" },
-      "widgetType": { "id": 0, "name": "InfoCard" },
+      "widgetType": { "id": 0, "name": "Info Card" },
       "widgetSize": { "id": 2, "name": "50%" }
     },
     {
@@ -239,7 +239,7 @@ cat <<'EOF' | cap templates dashboard-templates create --json
       "sortOrder": 1,
       "parent": { "id": "<id>", "path": "Trends" },
       "widgetTemplate": { "id": "<widget-4-id>" },
-      "widgetType": { "id": 2, "name": "XYChart" },
+      "widgetType": { "id": 2, "name": "XY Chart" },
       "widgetSize": { "id": 5, "name": "100%" }
     },
     {
@@ -258,7 +258,7 @@ cat <<'EOF' | cap templates dashboard-templates create --json
       "sortOrder": 1,
       "parent": { "id": "<id>", "path": "Breakdown" },
       "widgetTemplate": { "id": "<widget-5-id>" },
-      "widgetType": { "id": 1, "name": "PieChart" },
+      "widgetType": { "id": 1, "name": "Pie Chart" },
       "widgetSize": { "id": 1, "name": "33%" }
     },
     {
@@ -269,7 +269,7 @@ cat <<'EOF' | cap templates dashboard-templates create --json
       "sortOrder": 2,
       "parent": { "id": "<id>", "path": "Breakdown" },
       "widgetTemplate": { "id": "<widget-6-id>" },
-      "widgetType": { "id": 1, "name": "PieChart" },
+      "widgetType": { "id": 1, "name": "Pie Chart" },
       "widgetSize": { "id": 1, "name": "33%" }
     }
   ]
@@ -288,7 +288,7 @@ EOF
 - `orgNodeTemplate` on the dashboard is its default org structure, supplied to all widgets. Set `showOrgNodeTemplateFilter: true` with `orgNodeTemplates` (and `allowPhysicalStructure`) to let viewers switch structures; every widget then runs on the selected one. Do not hardcode table widget org-node-template context unless maintaining a legacy template.
 - `showOrgNodeFilter` defaults to `true`. Set it to `false` and supply `defaultOrgNode` (`id` / `name` / `path`) for a dedicated dashboard that always renders one org node. Hidden without `defaultOrgNode` is rejected. While the Sites filter is shown, `orgNodes` (a list of `id` / `name` / `path`) limits the sites viewers can pick, as on report templates; empty means every site. A limit needs a fixed org structure (`SiteLimitRequiresFixedStructure`), its sites must belong to that structure (`SiteNotInStructure`), and `defaultOrgNode` must be one of them (`DefaultOutsideLimit`). A hidden Sites filter stores no limit. Time periods still have no template default. The data interval now does: `showDataIntervalFilter` (default `false`) and `defaultDataInterval` (`{ "id": 2, "name": "Month" }`, omit for Match selected periods). `allowConditionalFormattingToggle` (default `true`) shows the dashboard-wide formatting toggle. `showConditionalFormatting` and `showChangeRequests` set the dashboard-wide value: `true`, `false`, or omitted for each widget's own setting. While the toggle is shown it starts on that value; while hidden the value applies.
 - `dashboardStyle` styles the dashboard canvas/page area, not the internals of widget templates
-- `nodeLayout` and `nodeStyle` apply to structural nodes; `placementLayout` (layout only) applies to widget or narrative wrappers — widget chrome (background/border/shadow/radius/padding/accent) is owned by each widget's own `styleConfiguration`, not by the placement
+- `nodeLayout` and `nodeStyle` apply to structural nodes; `placementLayout` (layout only) applies to widget placements — widget chrome (background/border/shadow/radius/padding/accent) is owned by each widget's own `styleConfiguration`, not by the placement. There is no `placementStyle`; a save ignores one
 - Shell-frame objects — the dashboard-level `header` (`title`/`eyebrow`/`subtitle`/`badge`/`style`), `filterRegion`, and `tabStrip` — are documented under [Shell Styling Fields](#shell-styling-fields-header-filter-region-tab-strip) below (in `schema`/`sample`; they persist and round-trip)
 
 **TextBlock widget shape for text areas:**
@@ -310,7 +310,7 @@ EOF
 }
 ```
 
-Use Narrative placements only when the content comes from a narrative definition. Use dashboard callouts only for short structural annotations, not for widget-like text cards.
+For commentary and text areas, place a Text Block widget template like this one; there is no Narrative placement (widget type 5 is refused). Use dashboard callouts (on a section or a Text Block placement) only for short structural annotations, not for widget-like text cards.
 
 - The CLI `save` command accepts both bare JSON and the `get --json` wrapper format (`{"tenant": "...", "dashboardTemplate": {...}}`) — it auto-unwraps the `dashboardTemplate` property
 
@@ -334,14 +334,14 @@ Dashboard: Executive Energy Dashboard
 
 Sections:
 1. Overview
-   - Total Energy (InfoCard)
-   - Diesel Emissions (InfoCard)
-   - Energy Intensity (InfoCard)
+   - Total Energy (Info Card)
+   - Diesel Emissions (Info Card)
+   - Energy Intensity (Info Card)
 2. Trends
-   - Monthly Energy Trend (XYChart)
+   - Monthly Energy Trend (XY Chart)
 3. Breakdown
-   - Energy by Source (PieChart)
-   - Emissions by Type (PieChart)
+   - Energy by Source (Pie Chart)
+   - Emissions by Type (Pie Chart)
 ```
 
 ---
@@ -450,8 +450,8 @@ Dashboard sections support visual properties that make the dashboard navigable a
 | Property | Type | Max Length | Description |
 |----------|------|------------|-------------|
 | `icon` | string | 50 chars | FontAwesome CSS class (e.g., `"fas fa-gauge-high"`) |
-| `backgroundColor` | string | 10 chars | Hex colour (e.g., `"#004A7C"`) |
-| `image` | string | — | Base64-encoded image (alternative to icon) |
+| `backgroundColor` | string | 50 chars | Registry colour token (`cap meta lookups get color-tokens`) or hex `#rgb`/`#rrggbb`/`#rrggbbaa` (e.g., `"#004A7C"`) |
+| `image` | object | 24 KB | `{ "type", "fileName", "data" }`, base64 PNG, JPEG, GIF or WebP (alternative to icon) |
 
 ### Example Section with Visual Properties
 
@@ -715,33 +715,41 @@ DashboardTemplateSaveRequest (DashboardTemplateDTO):
   FilterRegion: DashboardTemplateFilterRegionDTO?   ← stylable org-node/time-period filter container
     Style: DashboardTemplateNodeStyleDTO?            ← reuses the node-style slot
     Position: EnumDTO?            ← Above, Below
+    Spacing: DashboardTemplateLayoutSpacingDTO?      ← padding and margin around the filter bar
+    Bar: DashboardTemplateFilterBarDTO?              ← backgroundColor, borderColor, borderWidth, padding
+    Controls: DashboardTemplateFilterControlsDTO?    ← backgroundColor, foregroundColor, borderColor of the filter buttons
   TabStrip: DashboardTemplateTabStripDTO?            ← stylable canvas-root tab strip
     Style: DashboardTemplateNodeStyleDTO?            ← only meaningful when the canvas resolves to a Tabs layout
     HoverBackgroundColor: string?                    ← tab .nav-link:hover background
     HoverForegroundColor: string?                    ← tab .nav-link:hover text colour
+    TabBorderRadius: DashboardLayoutStructuredLengthDTO?   ← each tab's top corners (single value)
 
 DashboardTemplateTreeItemDTO extends TreeNodeDTO:
   IsWidget: bool
-  WidgetTemplate: NamedDTO?       ← { "id": "id", "name": "template name" }
-  Narrative: NamedDTO?            ← { "id": "id", "name": "narrative name" }
-  WidgetType: EnumDTO?            ← { "id": 2, "name": "XYChart" }
+  WidgetTemplate: NamedDTO?       ← { "id": "id", "name": "template name" }; required on every widget placement
+  WidgetType: EnumDTO?            ← { "id": 2, "name": "XY Chart" }; required on every widget placement
   WidgetSize: EnumDTO?            ← { "id": 2, "name": "50%" }
   SortOrder: int
   NodeLayout: DashboardTemplateNodeLayoutDTO?           ← structural nodes only (layoutMode Tabs is rejected; use useTabSheet; nested sections may take a width to sit in the parent's row, see the dashboard design system)
   NodeStyle: DashboardTemplateNodeStyleDTO?             ← structural nodes only
-  PlacementLayout: DashboardTemplatePlacementLayoutDTO? ← widget/narrative placements only (layout only; widget chrome lives on the widget template's styleConfiguration)
-  Callout: DashboardTemplateCalloutDTO?                 ← structural nodes and Narrative placements only
+  PlacementLayout: DashboardTemplatePlacementLayoutDTO? ← widget placements only (layout only; widget chrome lives on the widget template's styleConfiguration)
+  Callout: DashboardTemplateCalloutDTO?                 ← structural nodes and Text Block placements only
+  LinkedDashboardTemplate: NamedDTO?                    ← widget placements: the dashboard a click opens
+  LinkedTabId: Guid?                                    ← optional top-level section of that dashboard, opened as its tab
+  LinkedReportTemplate: NamedDTO?                       ← widget placements: the report a click opens (at most one target)
+  LinkedTargetCanOpen: bool                             ← read only; save ignores it
 
 TreeNodeDTO extends TreePathDTO:
   Parent: TreePathDTO?            ← { "id": "parent-id" }
   Icon: string?
   BackgroundColor: string?        ← registry color token or #RGB/#RRGGBB/#RRGGBBAA
+  Image: ImageDTO?                ← { "type", "fileName", "data" }, 24 KB or less
 
 TreePathDTO extends NamedDTO:
   Path: string?                   ← "Tab->Section->Widget"
 ```
 
-Use `cap templates dashboard-templates schema --json` for the machine-readable field catalogue and `cap templates dashboard-templates sample --json` for a styled sample. Safe colors are registry tokens from `cap meta lookups get color-tokens` or `#RGB`/`#RRGGBB`/`#RRGGBBAA` hex values. Strict saves reject invalid identifiers, `rgb(...)`/`rgba(...)`, `var(...)`, raw CSS, HTML, scripts, callbacks, and URL values. Excel uploads warn at the cell level and ignore invalid color cells instead of failing the row. Structured lengths use numeric values with `Px` or `Rem` units, not free-text CSS shorthand.
+Use `cap templates dashboard-templates schema --json` for the machine-readable field catalogue and `cap templates dashboard-templates sample --json` for a styled sample. Safe colors are registry tokens from `cap meta lookups get color-tokens` or `#RGB`/`#RRGGBB`/`#RRGGBBAA` hex values. Strict saves reject invalid identifiers, `rgb(...)`/`rgba(...)`, `var(...)`, raw CSS, HTML, scripts, callbacks, and URL values. Excel uploads warn at the cell level and ignore invalid color cells in the JSON and color columns instead of failing the row; the exception is the dashboard's `Card Background Color` and a section's `Background Color`, where a changed value that is not a token or hex is refused. Structured lengths use numeric values with `Px` or `Rem` units, not free-text CSS shorthand.
 
 > **Automation coverage.** The shell-unification objects — the dashboard `header` (`title`/`eyebrow`/`subtitle`/`badge`/`style`), `filterRegion`, and `tabStrip` — are listed in `cap templates dashboard-templates schema --json` and emitted by `sample --json`, and they persist and round-trip through `save`/`create`/`get`. Excel coverage: all three have dedicated workbook columns (`headerJson`, `filterRegionJson`, `tabStripJson`).
 
@@ -761,7 +769,7 @@ These shape the dashboard *shell* — the frame around the widgets. They are add
 }
 ```
 
-Header text takes the widget text tokens in their stored form — `[metric-guid]`, `#trend[metric-guid]`, `@[period]`/`@[period:-1]`, `{narrative-guid}` — plus the selection tokens `@[periods]` (the selected periods as a range, e.g. "Q1–Q3 FY 26"), `@[orgNode]` and `@[interval]`. Never hard-code a period in the header; use `@[periods]` in the badge:
+Header text takes the widget text tokens in their stored form — `[metric-guid]`, `[metric-guid]#format(M,2)` (a value in its own number format; the header has no token checks, so an unreadable format prints as written), `#trend[metric-guid]`, `@[period]`/`@[period:-1]`, `{narrative-guid}` — plus the selection tokens `@[periods]` (the selected periods as a range, e.g. "Q1–Q3 FY 26"), `@[orgNode]` and `@[interval]`. Never hard-code a period in the header; use `@[periods]` in the badge:
 
 ```json
 "header": {
@@ -843,26 +851,29 @@ Defaults already match the Capstone corporate theme, so style only with intent:
 - **Start from semantic color tokens** (`surface`, `surface-muted`, `text-primary`, `border`), not raw hex — they stay on-theme and accessible. Reserve hex for the deliberate brand/CI slots described in the dashboard design system.
 - **Lean on layout before style.** `nodeLayout.layoutMode: Grid` + `responsive.columns` gives clean alignment; `spacing.gap` tokens (XS–XL) keep rhythm consistent. Reach for colors/borders only after the layout reads well.
 - **Establish hierarchy with the dashboard `header`** (eyebrow → title → subtitle, plus an optional badge) instead of styling many section titles differently.
-- **No accents unless asked.** Leave `accentColor`, `accentSide` and `accentWidth` unset on the header, tab strip, sections, cards, text blocks and other widgets unless the user asks for accents on that kind of element. Then apply them only there, with one colour, side and width throughout.
+- **No accents unless asked.** Leave the accent fields unset on the header, tab strip, sections, cards, text blocks and other widgets unless the user asks for accents on that kind of element. Then apply them only there, with one colour, side and width throughout. On the dashboard (`header.style`, `tabStrip.style`, a section's `nodeStyle`) the accent fields are `accentColor` and `accentWidth`; `accentSide` exists only on widget template styles, and a dashboard save refuses it (`UnknownField`).
 - **Keep contrast safe.** Any foreground/background pair you set should stay legible; the corporate accent is `primary #6172f3` — never the legacy `#787cf4`.
 - **Dashboard placement is layout-only.** `placementLayout` (width behaviour, alignment, min-height, spacing, responsive) positions a widget; the widget's frame *and* its chart/card/table internals are both owned by the widget template's own `styleConfiguration` and are not restyled from the dashboard.
-- **Use callouts sparingly** for genuine notes/warnings on a section or narrative — not as decoration.
+- **Use callouts sparingly** for genuine notes/warnings on a section or a Text Block placement (the only places a callout is accepted) — not as decoration.
 
 #### Widget Type Rules (CRITICAL)
 
 `widgetType` is **REQUIRED on ALL widgets**. The validator rejects widget placements that omit it because the frontend and reporting endpoints route by widget type.
 
-There are three kinds of widgets:
+A tree item is either a section (`isWidget: false`) or a widget placement (`isWidget: true`). Every widget placement has the same shape:
 
-| Widget Kind | Has `widgetTemplate`? | Has `widgetType`? | Extra fields |
-|-------------|----------------------|-------------------|-------------|
-| **Regular widget** (InfoCard, PieChart, XYChart, Table, TextBlock, AISummary) | Yes — `{ "id": "<id>" }` of a template of that type | Yes — REQUIRED | `widgetSize` |
-| **Narrative** | No — use `narrative` instead | Yes — `{ "id": 5, "name": "Narrative" }` | `narrative`, `widgetSize` |
+| Field | Required | Notes |
+|-------|----------|-------|
+| `widgetTemplate` | Yes | `{ "id": "<id>" }` of a widget template of the same type (`cap templates widget-templates list`) |
+| `widgetType` | Yes | One of the types in the [Widget Type table](#enum-reference-tables): Info Card, Pie Chart, XY Chart, AI Summary, Table, Text Block, Gauge |
+| `widgetSize` | No | Default width in the section |
+
+There is no Narrative placement: widget type 5 is refused (`WidgetTypeRequired`), and a placement has no `narrative` field. For commentary, place a Text Block widget template.
 
 > **Common errors:**
-> - **Missing `widgetType` on regular widgets:** validation fails; all widget placements must declare their type.
-> - **Missing `widgetTemplate` on regular widgets:** validation fails.
-> - **Missing `narrative` on Narrative widgets:** validation fails. Use `cap model narratives list --json` to discover narrative definition IDs.
+> - **Missing `widgetType`:** validation fails (`WidgetTypeRequired`); all widget placements must declare their type.
+> - **Missing `widgetTemplate`:** validation fails (`WidgetTemplateRequired`); lint reports `WidgetTemplateNotFound` for an id that does not exist in the workspace.
+> - **Widget fields on a section:** a section with `widgetTemplate` or `widgetType` is refused (`WidgetFieldsOnSection`).
 
 #### Enum Reference Tables
 
@@ -881,12 +892,15 @@ There are three kinds of widgets:
 
 | Display | EnumDTO |
 |---------|---------|
-| `Info Card` | `{"id": 0, "name": "InfoCard"}` |
-| `Pie Chart` | `{"id": 1, "name": "PieChart"}` |
-| `XY Chart` | `{"id": 2, "name": "XYChart"}` |
-| `AI Summary` | `{"id": 3, "name": "AISummary"}` |
+| `Info Card` | `{"id": 0, "name": "Info Card"}` |
+| `Pie Chart` | `{"id": 1, "name": "Pie Chart"}` |
+| `XY Chart` | `{"id": 2, "name": "XY Chart"}` |
+| `AI Summary` | `{"id": 3, "name": "AI Summary"}` |
 | `Table` | `{"id": 4, "name": "Table"}` |
-| `Narrative` | `{"id": 5, "name": "Narrative"}` |
+| `Text Block` | `{"id": 6, "name": "Text Block"}` |
+| `Gauge` | `{"id": 7, "name": "Gauge"}` |
+
+Id 5 belonged to the retired Narrative placement and is refused.
 
 #### Workflow: Modify an Existing Dashboard
 
@@ -909,6 +923,31 @@ cap templates dashboard-templates save --file dashboard.json --json
 ```
 
 **Important:** The save endpoint uses the flat `treeItems` format (same as create). When modifying an existing dashboard, include **all existing items** (with their real IDs) plus any new items. Omitting existing items will delete them.
+
+#### Rename a Dashboard
+
+Rename without editing the layout payload. The argument is the dashboard template's ID or its exact name:
+
+```bash
+# Check first: finds the dashboard and shows the rename, saves nothing (the name check runs on the real rename)
+cap templates dashboard-templates rename "Executive Energy Dashboard" --name "Energy Overview" --dry-run
+cap templates dashboard-templates rename <id> --name "Energy Overview"
+```
+
+A name another dashboard template already uses is refused ("Dashboard template already exists."). Links from other
+dashboards' widgets follow the rename, because they point at the ID.
+
+#### Delete a Dashboard
+
+```bash
+cap templates dashboard-templates delete <id>
+```
+
+`delete` takes the ID only (find it with `cap templates dashboard-templates list`). A dashboard that another
+dashboard's widget links to (`linkedDashboardTemplate`) can't be deleted: the API refuses with HTTP 409 and lists the
+linking dashboards under `uses`, and the command exits with an error. Remove or change those links first (get, edit
+`linkedDashboardTemplate`, save), then delete. Deleting removes the dashboard's sections and placements with it; it
+never removes widget templates.
 
 ---
 

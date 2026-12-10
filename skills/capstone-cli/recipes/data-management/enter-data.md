@@ -80,7 +80,7 @@ Found org nodes matching "Site A":
 
 **If no location found:**
 - Present org hierarchy for selection
-- Show leaf nodes where data is typically entered
+- Show the org nodes the user's capture template lists (usually the bottom of each branch)
 
 ---
 
@@ -154,7 +154,7 @@ Proceed? [Yes/No]
 
 **Purpose:** Execute the save command.
 
-> **Important:** The save endpoint requires the full business key (`metric`, `orgNode`, `timePeriodType`, `startDate`) for every input value, even when updating an existing record by ID. The `id` field uses the zero ID for new values, or an existing input value ID for updates. Include `unitOfMeasure.id` to say which unit the number is in: an org node's override unit (as `data input-values list` shows it) is converted to the metric unit. Omitting `unitOfMeasure` means the metric definition (storage) unit, but on an org node with a unit override the save is rejected with `MissingUnitOfMeasure`, so a number copied from the screen can never be stored off by the conversion factor.
+> **Important:** The save needs the business key (`metric`, `orgNode`, `startDate`) for every input value, even when updating an existing record by ID. `timePeriodType` may be left out: the CLI fills it from the metric's data interval (and rejects a row whose `timePeriodType` differs from it). Capture rights and edit scope on the inputs are enough: a user without model or reporting rights can save, and an input outside your edit scope is refused before anything is saved (`<input id>: not found or not in your edit scope`, exit `2`). Without reporting rights the save skips its advisory check of start dates against periods that already hold data, with no warning. The `id` field uses the zero ID for new values, or an existing input value ID for updates. Include `unitOfMeasure.id` to say which unit the number is in: an org node's override unit (as `data input-values list` shows it) is converted to the metric unit. Omitting `unitOfMeasure` means the metric definition (storage) unit, but on an org node with a unit override the save is rejected with `MissingUnitOfMeasure`, so a number copied from the screen can never be stored off by the conversion factor.
 
 **Command:**
 ```bash
@@ -174,10 +174,26 @@ cat <<'EOF' | cap data input-values save --json
 EOF
 ```
 
-**If successful:**
+**If successful**, `--json` prints a result object (abridged):
+```json
+{
+  "tenant": "<tenant>",
+  "success": true,
+  "attemptedCount": 1,
+  "submittedCount": 1,
+  "savedCount": 1,
+  "failedCount": 0,
+  "modelVersion": 1234,
+  "recommendedRecalculationWaitCommand": "cap data recalculation wait 1234 --json",
+  "warnings": [
+    "Seed startDate values are validated by metric interval and server rules. Use 'cap data time-periods list' for reporting-selectable --periods values.",
+    "The save API accepts or rejects the batch as a whole; savedCount equals submittedCount after a successful response."
+  ],
+  "message": "Saved 1 input value(s)."
+}
 ```
-✅ Saved 1 input value(s).
-```
+
+Without `--json` the command prints `Submitted 1 input value(s) successfully.`, then the wait command and any warnings (for example `Comment required: ...` when the value is in a range that needs a comment).
 
 ---
 
@@ -200,7 +216,7 @@ Options:
 Would you like to create a Change Request instead?
 ```
 
-→ Guide to Change Request workflow if user says yes.
+→ If the user says yes, follow [Raise a Change Request](./raise-change-request.md).
 
 #### Validation Required
 
@@ -281,7 +297,7 @@ cat <<'EOF' | cap data input-values save --json
 EOF
 ```
 
-✅ Saved 1 input value(s).
+The result shows `"savedCount": 1` and `"message": "Saved 1 input value(s)."`.
 
 ---
 
@@ -345,13 +361,53 @@ If metric is a Calculation (not Input):
 If entering data for a past period:
 - Check if period is locked
 - Warn if existing value will be overwritten
-- Suggest Change Request if locked
+- Suggest a change request if locked ([Raise a Change Request](./raise-change-request.md))
+
+---
+
+## Approve or Reject Values
+
+A saved value usually waits as **Validation Required** until a validator approves it. You can validate when you are a validator for the value's site and discipline; otherwise the command is refused.
+
+1. **Find the value's id.** `cap data input-values list --json` carries it on each cell: `rows[].timePeriodColumns[].inputValue.id`, or `rows[].timePeriodColumns[].metricColumns[].inputValue.id` when the template puts inputs on columns. If you can also capture, you can open the cell by its business key instead:
+   ```bash
+   cap data input-values create --org-node <org-node-id> --input <metric-id> \
+     --period-type month --start-date 2025-03-01 --json
+   ```
+   A stored value has a non-empty `id`; an empty id means nothing was captured yet. `create` needs capture rights, so a validator without them uses `list`.
+
+2. **Approve** one value:
+   ```bash
+   cap data input-values validate <input-value-id> --result approve
+   ```
+   The command prints `Input value <id> validation status: <status>.`. With more than one validation level, an approval moves the value to the next level (`Waiting for the <level> level.`); the last level's approval makes it Approved.
+
+3. **Reject** needs a reason; without `--comments` the CLI refuses it:
+   ```bash
+   cap data input-values validate <input-value-id> --result reject --comments "Meter reading missing for week 2"
+   ```
+
+4. **Several values at once:**
+   ```bash
+   cap data input-values validate --ids <id-1>,<id-2> --result approve
+   ```
+   The table lists the values that succeeded and the last line reads `N succeeded, M failed.`. Failed ids are not listed.
+
+5. **Check the result:**
+   ```bash
+   cap data input-values get <input-value-id>
+   cap data input-values history --metric <metric-id> --org-node <org-node-id> \
+     --data-interval month --start-date 2025-03-01
+   ```
+   `get` shows the `Status`; `history` lists each save and validation with who did it and when. `list` shows the status across the capture template.
+   `cap data changes list --view validation --since <yyyy-MM-dd>` lists every approval and rejection across the workspace, with who, when and why ([Review Data Changes](../reporting/review-data-changes.md)).
 
 ---
 
 ## Related Recipes
 
 - [Bulk Import Data](./bulk-import.md) — Import many values via Excel ✅
-- [Review Approvals](./review-approvals.md) — Approve pending values ✅
+- [Approve or Reject Values](#approve-or-reject-values) — Approve pending values ✅
+- [Raise a Change Request](./raise-change-request.md) — Change locked values ✅
 - [Create Metric Wizard](../configuration/create-metric.md) — Create new metrics ✅
 - [Talk to Your Data](../exploration/talk-to-your-data.md) — Analyze entered values ✅

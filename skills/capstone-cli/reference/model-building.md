@@ -43,7 +43,7 @@ Average is an average of averages, not weighted by the number of sites.
 | 4 | Min | Minimum value across periods |
 | 5 | Max | Maximum value across periods |
 
-For widget templates, set this at both the widget default and data-item override when a Dynamic widget collapses a selected range into one displayed value. Use None only for deliberate time-series output or explicit single-period offsets. See [Widget Time Period Aggregation](./widget-time-aggregation.md).
+For widget templates, set this on the widget when a Dynamic widget collapses a selected range into one displayed value. Only a gauge, and a matrix or Against target table, keep a method of their own on data items: Save folds data-item methods into the widget's on info cards (when the rows differ) and pies, and clears them on XY charts and other tables. Use None only for deliberate time-series output or explicit single-period offsets. See [Widget Time Period Aggregation](./widget-time-aggregation.md).
 
 ### Calculation Phases
 
@@ -153,7 +153,7 @@ An AI Summary widget template's `scope`:
 Bar (1) is still accepted on input, but Save stores it as Column and sets the chart's `invertAxes` (drawn horizontally),
 so the lookup doesn't list it. For a horizontal chart set `invertAxes: true` with Column series.
 
-**Best practice:** Always set `rotateCategoryAxisLabels: true` on XY Charts with daily intervals to prevent date label overlap. Monthly/quarterly charts can leave it `false`.
+**Best practice:** On XY charts with daily intervals, set `styleConfiguration.categoryAxis.labelRotation` (degrees, -90 to 90, for example `45`) to prevent date label overlap. Monthly/quarterly charts can leave it unset.
 
 ### Metric Partitioning Modes
 
@@ -173,9 +173,9 @@ so the lookup doesn't list it. For a horizontal chart set `invertAxes: true` wit
 
 Table metric scope uses `metricDisciplineFilters`, `metricFrameworkFilters`, `metricAttributeFilters`, `disciplineAttributeFilters`, and `frameworkAttributeFilters` when `metricSelectionMode` is Dynamic. The legacy/report-template-compatible `disciplineNodeAttributeFilters` and `frameworkNodeAttributeFilters` fields are also accepted by the shared DTO surface. Static Table templates use explicit `dataItems[]` and ignore every filter; a table takes its metric types from `includedDataTypes` and ignores `metricTypeFilters`.
 
-Table custom columns are controlled with `showMetricValue`, `metricPropertyColumns` (`MetricProperty` EnumDTO list; widget default `[]`), and `metricAttributeTypeIds`. With no `narratives[]` picked, narratives use their own filters: `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters` (empty disciplines or frameworks = the ones the dashboard shows).
+Table custom columns are controlled with `showMetricValue`, `metricPropertyColumns` (`MetricProperty` EnumDTO list; widget default `[]`), and `metricAttributeTypeIds`. With no `narratives[]` picked, narratives use their own filters: `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters` (empty disciplines or frameworks = the table's scope: the dashboard's, limited to `metricFrameworkFilters`, with `metricDisciplineFilters` when the dashboard picks no discipline; set ones with no node inside that scope, counting children of a scope node, show no narratives).
 
-Table `styleConfiguration` uses bounded table style slots (`panel`, `header`, `title`, `description`, `gridHeader`, `rowLabels`, `metadataCells`, `valueCells`, `totalCells`, `missingValueCells`, `emptyState`, `errorState`, `footnote`, `paginator`) plus `rowLabelHeader`, `zebraStripeColor`, `columnOverrides[]`, `rowOverrides[]`, and `categoricalColorTags[]`. Metric colour bands live on the metric (`bands`) or a static `dataItems[].bands[]` override, not on table style.
+Table `styleConfiguration` uses bounded table style slots (`panel`, `header`, `title`, `description`, `gridHeader`, `rowLabels`, `metadataCells`, `valueCells`, `totalCells`, `missingValueCells`, `emptyState`, `errorState`, `footnote`, `paginator`) plus `rowLabelHeader`, `zebraStripeColor`, `rangeIcon` (`colorBy` Value/Reading, `weight` Solid/Outline, `size` Small/Regular/Large, as on an Info Card), `columnOverrides[]`, `rowOverrides[]`, and `categoricalColorTags[]`. Metric colour bands live on the metric (`bands`) or a static `dataItems[].bands[]` override, not on table style.
 
 Do not author `orgNodeTemplateId` for new Table widgets; it is a legacy compatibility field. Arbitrary `columns[]`, expression columns, and `OrgNodeAttribute` row grouping are deferred beyond the current Table authoring contract.
 
@@ -290,6 +290,24 @@ The engine evaluates and aggregates every metric at every org node for every ena
 
 To make dashboards work at any org node, name the measurement metrics consistently across org nodes, using the same parameter names and units. Put the limits on inputs valued per org node with Roll Down, so the same calculation and widget serve every node.
 
+### Disciplines decide who sees what
+
+Every input, calculation and narrative belongs to one discipline, and every data grant is given on a site and a
+discipline together. A grant on a discipline covers every discipline below it, including ones added or moved there
+later. Design the tree around access as well as reporting:
+
+- Put disciplines that different teams own under different parents, so each team's grant is one node.
+- Keep the depth to three or four levels. Assign each metric to the most specific discipline that fits; any level is
+  allowed.
+- Narrative text is the exception: viewing or editing a narrative needs a grant on its exact site and discipline.
+- Moving a discipline moves access with it. Deleting one removes every grant on it, and is refused while any input,
+  calculation, narrative, template or notification rule still uses it.
+- Notification rules are scoped by one org node and one discipline, but not as grants are: a scheduled reminder
+  checks only its own site and discipline, not the ones below them. Make one rule per audience and cadence (for
+  example a month-end capture reminder per site), or leave the scope out to cover the whole workspace
+  ([Set Up a Notification Rule](../recipes/configuration/set-up-notification-rule.md)).
+- Create the tree before the metrics ([Creating And Deleting Disciplines](commands.md#creating-and-deleting-disciplines)).
+
 ### Intervals
 
 - An input's data interval is its capture cadence. **Changing an input's data interval deletes all of its captured values**, for every period and including locked values. Run `cap model inputs impact <id>` first to see how many values and which calculations are affected (`cap model inputs lint --file` warns with the same counts), and export the values (`cap data input-values download-excel`) to reload them after the change. The save then reports what it deleted: `save` and `create` print "Data interval Month → Quarter deleted … values" (`--json`: a `notice` field), and an Excel upload lists the same line in its result. Never toggle an interval to inspect data.
@@ -310,6 +328,7 @@ Capture it at the root org node. An org node that needs a different value captur
 ### Missing data stays blank
 
 - Use `DIV(numerator, denominator, null)` for ratios and percentages so a period with no data shows nothing. `IF [D] <> 0 THEN [N] / [D] ELSE 0` and `DIV(n, d)` turn a missing or zero denominator into a real-looking zero.
+- `SUM` skips blank arguments, and is blank (not 0) when every argument is blank: `SUM([A], [B])` with only `[B]` entered gives `[B]`, and `SUM([A]|-2:0|)` adds the months that have a value. Don't wrap its arguments in `COALESCE(…, 0)` to protect it.
 - Use `COALESCE([Optional], 0)` only where a missing value genuinely means zero, such as an optional discharge line in a water balance.
 - If the first `DIV` argument starts with a period-selected reference, wrap it in parentheses: `DIV(([A]|0| - [A]|-1|) * 100, [A]|-1|, null)`.
 
@@ -389,7 +408,7 @@ cap data recalculation wait <target-model-version> --json
 
 `settled = true` means the calculation version has reached the target model version, calculation succeeded, and results were persisted. Report reads before settlement can show stale or missing computed values.
 
-`wait` also watches `pendingMessageCount`, the number of computed-value messages still waiting to be written. When the calculation for the target has finished but that count stays unchanged for `--stall-seconds` (default `300`; `0` turns the check off), `wait` stops with exit code `5`, `stalled = true`, and a warning. All tenants share one write-back queue, so the count can also stand still while another tenant's write-back drains. The API logs an error when that count stops moving. A single batch can sit still for longer than the log threshold, so confirm the API is still writing values before restarting it; a restart discards queued write-backs. `writeBackReported` is `false` while the calculation's write-back summary is outstanding; if it stays `false` for `--stall-seconds` after the target was calculated, `wait` also stops as stalled, because the API cannot tell whether the values were written (trigger a recalculation). It is `null` when the tenant's last calculation predates write-back tracking. Servers that report neither field never report a stall; `wait` then runs until `--timeout-seconds`.
+`wait` also watches `pendingMessageCount`, the number of computed-value messages still waiting to be written. When the calculation for the target has finished but that count stays unchanged for `--stall-seconds` (default `300`; `0` turns the check off), `wait` stops with exit code `5`, `stalled = true`, and a warning. All tenants share one write-back queue, so the count can also stand still while another tenant's write-back drains. The API logs an error when that count stops moving. A single batch can sit still for longer than the log threshold, so check the API logs first. Restarting the API is safe: values not yet written stay on the queue and are delivered again. `writeBackReported` is `false` while the calculation's write-back summary is outstanding; if it stays `false` for `--stall-seconds` after the target was calculated, `wait` also stops as stalled, because the API cannot tell whether the values were written. Check the calculation service logs, then restart the calculation service: on start it reloads every workspace and recalculates it. It is `null` when the tenant's last calculation predates write-back tracking, or when nothing has been calculated yet. See [Recalculation](commands.md#recalculation) for every option. Servers that report neither field never report a stall; `wait` then runs until `--timeout-seconds`.
 
 ### Reporting Fetch Surfaces
 
@@ -423,7 +442,8 @@ Use `cap reporting computed-values audit --metrics <metric-id> --data-interval <
 Narratives are text disclosures, not numeric metrics. Use `model narratives` for
 the definition and `data narrative-values` for captured text. For the guided
 workflow (look up ids, lint, create, add a feed or an AI summary, verify), see the
-[Create Narrative recipe](../recipes/configuration/create-narrative.md).
+[Create Narrative recipe](../recipes/configuration/create-narrative.md); to write, approve and clear text, see the
+[Capture Narrative Text recipe](../recipes/data-management/capture-narrative-text.md).
 
 ```json
 {
@@ -471,6 +491,8 @@ the [enum tables](#narrative-across-sites-orgrollupmethod) above.
   capture interval shows its latest capture period with text; Compile = it
   lists each capture period's text under the period's name; None = it shows no
   text.
+- A widget's `{narrative-id}#period` token names the period a narrative's text
+  was written for: on a shorter interval, the capture period it falls in.
 
 All three are required in a hand-written `save` file: a save without one is
 refused with, for example, `Across Sites is required: None, Roll Down or
@@ -632,6 +654,10 @@ the unified `cap data change-requests` surface.
 
 ### Create Input
 
+Start from the sample: `cap model inputs sample --json | jq .payload > input.json` prints a create payload with the
+required fields set. Replace the discipline and unit ids it lists under `placeholders`, then check it with
+`cap model inputs lint --file input.json` before `create --file input.json`. The full set of fields:
+
 ```json
 {
   "id": "<empty-id>",
@@ -758,6 +784,10 @@ EOF
 
 ### Create Calculation
 
+`cap model calculations sample --json | jq .payload > calculation.json` prints a create payload for an After
+Aggregations ratio. Replace the discipline and unit ids and the metric names in its formula, then
+`cap model calculations lint --file calculation.json` and `create --file calculation.json`. The full set of fields:
+
 ```json
 {
   "id": "<empty-id>",
@@ -830,7 +860,7 @@ Inputs and calculations take three more optional fields:
 ```
 
 - **`attributeValues`** sets metric attribute values (types from `cap model metric-attribute-types list`; value ids
-  from `valueDetails` in `cap model metric-attribute-types get <id> --json`). Each entry names one attribute type and
+  from `values` in `cap model metric-attribute-types get <id> --json`). Each entry names one attribute type and
   the values selected for it. A type in the list gets exactly the values listed; `"selectedValues": []` clears it. A
   type left out keeps its stored value, so `[]` or leaving the field out changes nothing. `cap model inputs get <id>
   --json` (`calculations get`) returns `attributeValues` with every type, its `values` and its `selectedValues`.
@@ -914,6 +944,46 @@ An override applies only to its own org node; org nodes below it use the metric'
 
 Capture, report and Table widget data responses carry `orgNodeBands` (metric id → org node id → bands) next to the metric-level `bands`, only for nodes whose effective bands differ; an empty list there means no formatting at that node.
 
+### Org Nodes and Attribute Types
+
+For the full workflow (list, create, rename, move, delete, Excel), see the
+[Build an Org Structure recipe](../recipes/configuration/build-org-structure.md).
+
+**Attribute type** (`cap masterdata org-node-attribute-types create|save`):
+
+```json
+{ "id": "<id-on-save>", "name": "Country", "values": [ { "id": "<value-id>", "name": "South Africa" }, { "name": "Namibia" } ] }
+```
+
+A save keeps exactly the values sent: a value without `id` is added, an existing value left out is dropped (refused
+with HTTP 409 while an org node uses it). `get --json` prints `values` in this shape, so it can be edited and saved back.
+
+**Org node** (`cap masterdata org-nodes create|save`):
+
+```json
+{
+  "id": "<id-on-save>",
+  "name": "Richards Bay Plant",
+  "description": "Smelter",
+  "path": "Mining Group->Operation 1->Richards Bay Plant",
+  "parent": { "id": "<parent-id>" },
+  "icon": "<icon-id>",
+  "backgroundColor": "#4F7B8A",
+  "attributeValues": [
+    { "attributeTypeId": "<attribute-type-id>", "selectedValues": [ { "id": "<value-id>" } ] }
+  ]
+}
+```
+
+- `path` is required: the parent's path, `->`, then `name`. `parent` is left out only for a top-level org node; a
+  `save` without it moves the org node to the top level.
+- `save` sets every field sent and clears `icon`, `backgroundColor` and `image` when they are missing. `get --json`
+  prints every field `save` takes, so edit its output and save it back rather than building the body by hand.
+- `attributeValues` entries are keyed by `attributeTypeId`; attribute types left out keep their values, and
+  `"selectedValues": []` clears one.
+- Any org node can capture values. A parent's own value counts in its roll-up (see
+  [Org Structure Aggregation Methods](#org-structure-aggregation-methods)), so capture each quantity at one level.
+
 ---
 
 ## Input Value Operations
@@ -922,7 +992,7 @@ Capture, report and Table widget data responses carry `orgNodeBands` (metric id 
 
 | Command | Purpose | Use When |
 |---------|---------|----------|
-| `data input-values create` | **Get-or-create** a single input value cell | Initializing a cell to get its ID, or checking if a value exists at a specific business key |
+| `data input-values create` | **Get-or-create** one cell: returns the stored value, or a blank one (empty `id`) that is not stored until you `save` it | Checking whether a value exists at a business key, or getting a stored value's ID |
 | `data input-values save` | **Batch upsert** one or more values | Setting actual numeric values (new or update) |
 
 **`create`** uses CLI flags (no JSON):
@@ -959,6 +1029,8 @@ cat payload.json | cap data input-values save --json
 ```
 
 > In practice, `save` with zero IDs handles both creation and updates. Use `create` only when you need to get the existing value ID for a specific cell.
+
+`timePeriodType` may be left out of a save row: the CLI fills it from the metric's data interval, and rejects a row whose `timePeriodType` differs from it. For large seed loads, `--chunk-index` and `--chunk-count` (one-based) label the chunk in the `--json` result.
 
 ## Save Input Values
 
@@ -1108,6 +1180,9 @@ The comment and file rules match input values:
 - A locked period rejects the clear until it is unlocked.
 - Each clear appears in the cell's history.
 
+The full capture and approval walkthrough is the
+[Capture Narrative Text recipe](../recipes/data-management/capture-narrative-text.md).
+
 ### Selectable Period Validation and Diagnostics
 
 By default, `data input-values save` submits rows after resolving each metric's
@@ -1136,7 +1211,7 @@ flag implies `--include-period-diagnostics`.
 
 1. **List current values** to get IDs and business keys:
    ```bash
-   cap data input-values list --template <capture-template-id> --periods "Jan 2026,Feb 2026" --json
+   cap data input-values list --template <capture-template-id> --data-interval month --periods "Jan 2026,Feb 2026" --json
    ```
 
 2. **Build payload** — use the existing `id` for updates, or the zero ID for new entries. Include the full business key on every entry.
@@ -1203,7 +1278,7 @@ This is the recommended approach when populating plan metrics, assumptions, or s
 
 ### List Response Structure
 
-The `data input-values list` response returns a **grid structure** matching the capture template layout:
+The `data input-values list --json` response returns a **grid structure** matching the capture template layout (abridged):
 
 ```json
 {
@@ -1211,7 +1286,7 @@ The `data input-values list` response returns a **grid structure** matching the 
     { "name": "(W5) Jan 26 2026" },
     { "name": "(W9) Feb 23 2026" }
   ],
-  "gridRows": [
+  "rows": [
     {
       "id": "<grid-row-id>",
       "name": "Cola Plan %",
@@ -1246,12 +1321,12 @@ The `data input-values list` response returns a **grid structure** matching the 
 ```
 
 **Key points:**
-- `gridRows[].timePeriodColumns` aligns with the top-level `timePeriodColumns` by index
+- `rows[].timePeriodColumns` aligns with the top-level `timePeriodColumns` by index
 - A zero ID in `inputValue.id` means no value has been entered for that cell
 - `value` field is absent (not null) when no data exists
 - `path` uses `->` separators: `MetricName->OrgPath`
 - `groupingKey` is the org node ID for that row
-- `attachmentCount` is the number of supporting files on the value (0 when none). Read the files with `data input-values get <id>`
+- `attachmentCount` is the number of supporting files on the value (0 when none). `data input-values get <id> --json` lists each file's name, size, and who added it and when (the table output leaves files out); fetch the contents with `data input-values attachments download`
 
 ### `--periods` Parameter Format
 
@@ -1271,7 +1346,7 @@ Specify periods as comma-separated period names (matching output from `time-peri
 
 # Quarterly / Yearly
 --periods "Q1 FY 25,Q2 FY 25"
---periods "FY 2025"
+--periods "FY 25"
 ```
 
 > **Required:** The `--data-interval` flag is mandatory for the `list` command. Without it, the API returns an error.
@@ -1306,6 +1381,24 @@ echo '{ "id": "<existing-id>", ... }' | cap masterdata units save --json
 
 > **Note:** `symbolPosition` is an `EnumDTO` with `id` and `name`. Values: `0`/`Suffix` (default), `1`/`Prefix`. Currency symbols (USD, ZAR, EUR) should use Prefix; all other units use Suffix.
 
+### Editing a Unit Without Losing Its Conversions
+
+`save` replaces the unit's whole `conversions` list. A conversion left out of the list is deleted, and a payload with
+no `conversions` field deletes them all. Send every conversion you want to keep.
+
+`cap masterdata units get --json` prints the unit as `save` takes it, conversions included, so edit its output and
+save it back:
+
+```bash
+cap masterdata units get <unit-id> --json > unit.json
+# edit unit.json, then:
+cap masterdata units save --file unit.json --json
+```
+
+A conversion whose `destination` names a unit that doesn't exist refuses the whole save, for example
+`HTTP 400 Conversion target unit 'MWH' for unit of measure 'kWh' does not exist.`, and nothing changes. A conversion
+with no `destination` is refused with `Each conversion needs a target unit.`
+
 ### Conversions
 
 Each item in `conversions` has a `destination` unit and **exactly one** of:
@@ -1339,7 +1432,7 @@ Metric-referenced factor (on a `ZAR` unit — the "USD per ZAR" metric holds USD
 ]
 ```
 
-`destination` and `conversionFactorMetric` are resolved by `id` or, when the id is empty, by `name`. `cap masterdata units get --json` shows them flattened to names (`"destination": "USD"`, `"conversionFactorMetric": "USD per ZAR"`).
+`destination` and `conversionFactorMetric` are resolved by `id` or, when the id is empty, by `name`. `cap masterdata units get --json` prints both with their `id` and `name`.
 
 > **Note:** Converted values are blank for periods where the factor metric has no value. A save in the converted unit is rejected until that period's rate has been calculated. `cap data input-values upload-excel` saves the rest of the workbook instead and lists each value without a rate as a warning: wait for `cap data recalculation wait` to report settled, then upload the same file again.
 
@@ -1435,7 +1528,7 @@ echo '[A] + [B]' | cap model formula-validation validate --json
 - **Formula validation** happens at create time — the API checks syntax, verifies referenced metric IDs exist, and detects circular dependencies
 - **Duplicate names** are allowed — the system won't prevent creating a second calculation with the same name
 - **Automatic engine pickup** — a `ComputableItemChange` message is published after create, so the calculation engine processes new calculations without manual intervention
-- **Computed values visibility** — to query computed values for the new calculation, ensure a Report Template exists whose filters include it. Report templates use filter criteria to determine which metrics appear; new calculations matching those filters show up automatically.
+- **Computed values visibility** — `cap reporting computed-values query --metrics <new-id>` reads the new calculation directly, with no template. To see it in `computed-values list` or a download, a Report Template must show it. A report template without a picked list of metrics shows every calculation its row types and filters match, so new ones show up automatically; a template that picks its metrics shows only those, so add the new calculation to its `spreadsheetTemplateMetrics`. Check with `cap templates report-templates resolve-content --id <id>`.
 
 ---
 

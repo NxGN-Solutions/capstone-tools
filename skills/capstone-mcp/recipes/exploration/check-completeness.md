@@ -1,6 +1,7 @@
 # Recipe: Check Completeness
 
-> Audit data completeness for a specific time period.
+> Audit data completeness for a specific time period: how much of the expected data is captured and validated, and
+> who must act on the rest.
 
 ## When to Use
 
@@ -24,182 +25,139 @@
 | What's Needed | Source | If Missing |
 |--------------|--------|------------|
 | Time period | User request | Ask: "Which period should I check?" |
-| Org scope | User request or `capstone://model/organization` resource | Default: entire organization |
-| Metrics list | `capstone://model/metrics` resource or `model_metrics_list` | Auto-loaded from resources |
+| Measure | User request | Default: capture; use validation when they ask what is approved or signed off |
+| Org scope | User request | Default: every site the user may view |
+
+## Why not count by hand
+
+Do not multiply input metrics × sites × periods and compare it with the values you find. Capstone already counts
+progress, and its count follows rules a hand count misses: an input or narrative is expected only where capture is
+required at that exact site (a site override wins) and not excluded there, only for periods of the item's own interval
+that have ended, and from the workspace's first year on. A Roll Down input can take its value from a site above. A
+progress report applies all of this, over exactly the data the user may view.
 
 ---
 
 ## Workflow
 
-### 1. Check data availability
+### 1. Find a progress template
+
+A progress template is a report template whose measure is Capture completion (1) or Validation completion (2). The list
+does not show the measure, so read each likely template:
 
 ```
-data_availability({ dataInterval: 3 })
+templates_reports_list()
+templates_reports_get({ id: "<template-id>" })    → "Measure: Capture (ID: 1)"
 ```
 
-Confirm the target period has data. Identify the most recent period if user said "latest."
-
-### 2. Get metrics list
-
-```
-model_metrics_list({ metricType: "input" })
-```
-
-Get all Input metrics (data entry points). Count them — this is the "expected" dimension. Calculations don't need manual data entry.
-
-### 3. Get org nodes
+**None exists?** Create one. Measure 1 counts capture, 2 validation; row types 0 and 2 are inputs and narratives
+(calculations are never counted), metrics as rows, periods as columns:
 
 ```
-model_orgNodes_list()
+templates_reports_create({ config: "{
+  \"name\": \"Capture progress\",
+  \"dataGrouping\": { \"id\": 1 },
+  \"measure\": { \"id\": 1 },
+  \"includedDataTypes\": [{ \"id\": 0 }, { \"id\": 2 }],
+  \"dataInterval\": { \"id\": 2 }
+}" })
 ```
 
-Get leaf nodes (where data is entered). Cross-reference: expected data points = input metrics × leaf org nodes.
+A refusal names the layout rule it breaks; fix that setting and create again. Creating needs template manage rights:
+if the create itself is refused, ask an administrator for a progress template rather than counting by hand.
 
-### 4. Get actual data
+### 2. Resolve the site
+
+`data_computedValues_list` takes site ids. Skip this step for the whole organization.
+
+```
+model_orgNodes_list()    → the id of the site named in orgNode
+```
+
+### 3. Read the counts
 
 ```
 data_computedValues_list({
-  templateId: "<report-template-id>",
-  timePeriodNames: "Q1 FY 25",
-  dataInterval: 3,
-  orgNodeIds: "<scoped-org-node-id>"
+  templateId: "<progress-template-id>",
+  timePeriodNames: "Aug 2026,Sep 2026,Oct 2026",
+  dataInterval: 2,                                   // 2 month, 3 quarter, 4 year: match the period names
+  orgNodeIds: "<site-id>"
 })
 ```
 
-If `orgNode` was specified, filter to that scope.
+On a progress template the output starts with the measure, "Counted over the data you may view." when the user's data
+access is restricted, the total (for example `Captured: 14%, 83 of 585`) and the whole-period figure of each group in
+the first two levels. Each cell shows one value's state or the share done of several; `Not due` means nothing in it has
+ended yet.
 
-### 5. Identify gaps
+**"Too many values to count. Narrow the sites or the period."** The selection holds more than 65,000 expected values.
+Ask again for fewer sites or fewer periods; nothing is counted until it fits.
 
-Compare expected data points against actual:
-- Parse response `gridRows` — rows with `isDataRow: true` that have values vs rows without
-- Calculate overall completeness: `captured / expected * 100`
-- Group gaps by location and by metric
+### 4. Name the people
 
-### 6. Flag critical gaps
+```
+reporting_completion_followUps()
+```
 
-Highlight high-priority missing data:
-- Metrics with active targets
-- Metrics required by reporting frameworks
-- Locations with the most gaps
+This list always covers the **whole workspace over the last 12 closed months**, and stops earlier when the workspace's
+last reporting year has ended. It ignores the period and site asked for, so say that when you show it next to the
+counts. Late means not captured, or not validated.
 
-### 7. Suggest actions
-
-Recommend next steps to fill gaps, prioritized by impact.
+It needs Data Validation manage, and only holders of All Data (View) or unrestricted data access get it. When it is
+refused or says the list is not available, name people from the report instead: turn on Who is next in the progress
+template, and each row names its capturers, the open level's validators, or whoever must fix a rejected value. A save
+replaces the whole template, so read it with `templates_reports_get`, send its full configuration back with
+`showWhoIsNext: true` through `templates_reports_save`, and keep every other setting as it was.
 
 ---
 
 ## Present Results
 
+Lead with the total, then the gaps by site or discipline, then the people.
+
 ```
-## Data Completeness Report: Q1 2025
+## Capture progress: Operation 1, Aug–Oct 2026
 
-### Summary
-- **Expected:** 450 data points
-- **Captured:** 412 data points
-- **Completeness:** 91.6%
-- **Missing:** 38 data points
+**14% captured** (83 of 585 expected values).
 
-### By Location
+| Month    | Expected | Captured | Progress |
+|----------|----------|----------|----------|
+| Aug 2026 | 162      | 32       | 20%      |
+| Sep 2026 | 261      | 51       | 20%      |
+| Oct 2026 | 162      | 0        | 0%       |
 
-| Location | Expected | Captured | Completeness |
-|----------|----------|----------|--------------|
-| Site A   | 150      | 150      | 100%         |
-| Site B   | 150      | 138      | 92%          |
-| Site C   | 150      | 124      | 83%          |
+### People to follow up (whole workspace, Dec 2025 to Sep 2026)
 
-### By Metric
-
-| Metric | Expected | Captured | Missing |
-|--------|----------|----------|---------|
-| Energy | 45       | 45       | 0       |
-| Water  | 45       | 42       | 3       |
-| Waste  | 45       | 38       | 7       |
-
-### Priority Actions
-1. **Site C** — 26 data points missing (68% of gaps)
-2. **Waste metrics** — 7 gaps across sites
-3. **Water at Site C** — 3 months missing
+| Person        | To capture | To validate         | Rejected |
+|---------------|------------|---------------------|----------|
+| Tester C      | 2375       | 534 at Manager      | 0        |
+| Richard Smith | 2375       |                     | 0        |
+| Tester B      | 0          | 1246 at Validator   | 0        |
+| Tester A      | 0          |                     | 3        |
 ```
-
----
-
-## Example Interaction
-
-**User:** "What data is missing for Q1?"
-
-**Claude:**
-```
-data_availability({ dataInterval: 3 })
-→ Q1 FY 25 has data (partial)
-
-model_metrics_list({ metricType: "input" })
-→ 30 input metrics
-
-model_orgNodes_list()
-→ 15 leaf sites → Expected: 30 × 15 = 450 data points
-
-templates_reports_list()
-→ Found: Full Report Template (rpt-abc123)
-
-data_computedValues_list({
-  templateId: "rpt-abc123",
-  timePeriodNames: "Q1 FY 25",
-  dataInterval: 3
-})
-→ 412 data points present out of 450 expected
-```
-
-**Claude:**
-
-## Data Completeness: Q1 FY 2025
-
-**Overall:** 91.6% complete (412 of 450 data points)
-
-### Biggest Gaps
-| Location | Missing | Completeness |
-|----------|---------|--------------|
-| Site C | 26 | 83% |
-| Site B | 12 | 92% |
-| Site A | 0 | 100% |
-
-### Missing Metrics
-- **Waste metrics:** 7 gaps (Sites B and C)
-- **Water metrics:** 3 gaps (Site C only)
-- **Safety metrics:** 2 gaps (Site C)
-
-### Recommended Actions
-1. Contact Site C data manager — they account for 68% of all gaps
-2. Prioritize waste data entry — largest single metric gap
-3. Site A is fully complete and could serve as a model for others
 
 ---
 
 ## Variations
 
-### Validation status
+### Validation progress
 
-Include validation workflow progress alongside data entry:
-```
-| Location | Entered | Validated | Approved |
-|----------|---------|-----------|----------|
-| Site A   | 100%    | 85%       | 60%      |
-```
+Use a template with measure 2: a captured value still awaiting a validation level is not done.
 
 ### Period comparison
 
-Track completeness improvement over time: "Q1 completeness improved from 85% to 92% over the quarter."
+Pass a longer `timePeriodNames` list: each column carries its own figure.
 
 ### Discipline focus
 
-Scope the completeness check using `disciplineNodeIds` to focus on Environmental, Social, or Governance metrics only.
+Pass `disciplineNodeIds` to `data_computedValues_list` to count one discipline only.
 
 ---
 
 ## Edge Cases
 
-- **No data for period:** Period exists in time period list but has zero values — report 0% complete and verify the period is correct.
-- **New metrics:** Recently added metrics won't have historical data — exclude from completeness calculation or note separately.
-- **Aggregated org nodes:** Checking a parent org node may show calculated values even if leaf data is missing — always check leaf nodes for true completeness.
+- **Parent sites:** each site counts its own values; a group row adds up the sites beneath it. A parent's computed
+  totals are no sign that its sites captured anything.
 
 ---
 

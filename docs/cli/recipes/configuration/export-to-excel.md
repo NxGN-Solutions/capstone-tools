@@ -48,7 +48,7 @@ Before starting, Claude should know:
 | `templates` | dashboard-templates | `cap templates dashboard-templates` |
 | `templates` | org-node-templates | `cap templates org-node-templates` |
 | `data` | input-values | `cap data input-values` (requires `--template`) |
-| `reporting` | computed-values | `cap reporting computed-values` (requires `--template`, `--data-interval`, `--periods`) |
+| `reporting` | computed-values | `cap reporting computed-values download-excel` (export only, no upload; requires `--template`, `--data-interval`, `--periods`) |
 
 ---
 
@@ -153,13 +153,10 @@ a second input; rename it with `cap model inputs save` instead. The columns come
 cap <domain> <entity> upload-excel <filename>.xlsx --json
 ```
 
-> **Template entities take `-f/--file`.** For `model`, `masterdata`, `data`, and
-> `reporting` entities the spreadsheet path is a **positional** argument (as
-> shown above). For **template** entities — `templates widget-templates` and
-> `templates dashboard-templates` — the path must be passed with the
-> `-f`/`--file` flag instead:
+> **Every upload takes the path the same way.** Pass the spreadsheet as a bare path, as shown above;
+> `-f <file>`, `--file <file>` and `--file=<file>` work too:
 > ```bash
-> cap templates widget-templates upload-excel -f widgets.xlsx --json
+> cap templates widget-templates upload-excel widgets.xlsx --json
 > cap templates dashboard-templates upload-excel -f dashboards.xlsx --json
 > ```
 
@@ -169,8 +166,8 @@ cap <domain> <entity> upload-excel <filename>.xlsx --json
 > `{Narrative Name}|-1|`. Download writes names in the request language
 > (fallback default). Upload matches narrative names case-insensitively;
 > unknown or ambiguous narrative names, and GUIDs, are reported as row/column
-> errors. In Pie, XY and Table rows a `{Name}` that matches a narrative is an
-> error; other braces stay as literal text.
+> errors. In Pie, XY, Gauge and AI Summary rows a `{Name}` that matches a narrative is an error;
+> other braces stay as literal text.
 
 > **Capture and report templates carry their narratives.** The `Narrative Name`
 > and `Narrative Sort Order` columns list each template's narratives, one per
@@ -179,6 +176,11 @@ cap <domain> <entity> upload-excel <filename>.xlsx --json
 > column keeps the stored narratives. An unknown narrative name is a row error,
 > and that template is not saved. See
 > [commands reference](../../reference/commands.md) for the full rules.
+
+> **Widget templates carry their metrics and axes.** A widget template's metric
+> and axis rows replace the saved ones on upload: a metric row or an axis not in
+> the workbook is removed. One row can hold an axis and a metric; to keep the
+> axis, clear only that row's metric cells.
 
 > **Input uploads run in the background.** `cap model inputs upload-excel` sends the file, then waits for the result
 > (`--timeout-seconds`, default 600). If it times out, the upload keeps running: check it with
@@ -309,7 +311,7 @@ If the user just wants data for external use (no re-import):
 cap reporting computed-values download-excel \
   --template <report-template-id> \
   --data-interval quarter \
-  --periods "Q1 FY 2026" \
+  --periods "Q1 FY 26" \
   -o q1-report.xlsx
 ```
 

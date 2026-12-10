@@ -130,10 +130,10 @@ cap model metrics list --json
 # Found: GHG Emissions (target: 8,000 tonnes/year)
 
 cap templates report-templates list --json
-# Found: ESG Report (rpt-123)
+# Found: ESG Report (<report-template-id>)
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval quarter \
   --periods "Q1 FY 25" \
   --json

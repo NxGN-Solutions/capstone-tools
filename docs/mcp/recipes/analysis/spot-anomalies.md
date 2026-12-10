@@ -65,7 +65,7 @@ Need at least 6 periods for meaningful statistics.
 
 ### 4. Calculate statistics
 
-For each metric/location combination from the response `gridRows`:
+For each metric/location row of the response table (values are formatted text: remove the `,` thousands separators and skip `-` cells):
 - **Mean:** Average of historical values
 - **Standard deviation:** Measure of normal variation
 - **Min/Max:** Historical range

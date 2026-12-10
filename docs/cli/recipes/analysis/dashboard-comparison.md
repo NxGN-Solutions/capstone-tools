@@ -185,20 +185,20 @@ cap reporting dashboards get-data <dashboard-id> \
 **Claude:**
 ```bash
 cap templates dashboard-templates list --json
-# Found: ESG Executive Dashboard (dash-123)
+# Found: ESG Executive Dashboard (<dashboard-id>)
 
 cap masterdata org-nodes list --json
-# Using root org node: org-root
+# Using root org node: <root-org-node-id>
 
-cap reporting dashboards get-data dash-123 \
-  --org-node org-root \
+cap reporting dashboards get-data <dashboard-id> \
+  --org-node <root-org-node-id> \
   --data-interval quarter \
   --periods "Q1 FY 25" \
   --json
 # Q1 data
 
-cap reporting dashboards get-data dash-123 \
-  --org-node org-root \
+cap reporting dashboards get-data <dashboard-id> \
+  --org-node <root-org-node-id> \
   --data-interval quarter \
   --periods "Q4 FY 24" \
   --json
@@ -258,12 +258,12 @@ Compare division to company overall:
 # Company overall
 cap reporting dashboards get-data <dashboard-id> \
   --org-node <company-root-id> \
-  --data-interval quarter --json
+  --data-interval quarter --periods "Q1 FY 25" --json
 
 # Specific division
 cap reporting dashboards get-data <dashboard-id> \
   --org-node <division-id> \
-  --data-interval quarter --json
+  --data-interval quarter --periods "Q1 FY 25" --json
 ```
 
 Identify where a division outperforms or underperforms company averages.

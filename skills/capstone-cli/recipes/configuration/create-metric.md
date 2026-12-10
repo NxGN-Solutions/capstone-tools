@@ -70,7 +70,7 @@ Available disciplines:
 
 **If no suitable discipline exists:**
 - "The discipline you need doesn't exist yet. Would you like to create it first?"
-- Guide to `cap masterdata disciplines create` if needed
+- Create it with `cap masterdata disciplines create` ([example](../../reference/commands.md#creating-and-deleting-disciplines)), and check the tree design in [Disciplines decide who sees what](../../reference/model-building.md#disciplines-decide-who-sees-what)
 
 ---
 
@@ -334,7 +334,7 @@ EOF
 
 → `{ "success": true, "id": "<attribute-type-id>" }`
 
-**Get the value IDs** (from `valueDetails`; `values` is names only):
+**Get the value IDs** (`values` lists each value's `id` and `name`):
 ```bash
 cap model metric-attribute-types get <attribute-type-id> --json
 ```

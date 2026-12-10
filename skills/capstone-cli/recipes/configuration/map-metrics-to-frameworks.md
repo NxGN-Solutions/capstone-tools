@@ -33,8 +33,9 @@ Before starting, Claude should know:
 cap masterdata frameworks list --json | jq '.data[] | select(.path | contains("303")) | {id, name, path}'
 ```
 
-The list returns the whole framework tree; `--search` and `--parent` are not applied today, so pick items by `path`
-(for example `select(.path | startswith("GRI->"))` for one framework). Each item has an `id`, a `name` and a full
+With no options the list returns the whole framework tree. `--parent <id>` keeps one framework item and everything
+under it, and `--search` matches name, description or path (`cap masterdata frameworks list --search "303" --json`).
+You can also pick items by `path`, for example `select(.path | startswith("GRI->"))` for one framework. Each item has an `id`, a `name` and a full
 `path` (for example `GRI->GRI 303->303-3`). Link metrics to the item the report asks about, usually a leaf.
 
 ---

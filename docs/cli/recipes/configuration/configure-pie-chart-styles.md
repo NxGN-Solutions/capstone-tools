@@ -52,7 +52,7 @@ Pie styling fields are visual:
 
 | Field | Purpose |
 |-------|---------|
-| `styleConfiguration` | Chart-wide ("all slices") base for every element category: panel, title, chart area, slices, slice borders, slice labels, ticks, tooltip, legend, legend markers/labels/values, donut center, the Other slice (`otherSlice`, fill only: `backgroundColor`, default `#8E96A8`), and state messages |
+| `styleConfiguration` | Chart-wide ("all slices") base for every element category: panel, title, description, footnote, chart area, slices, slice borders, slice labels, ticks, tooltip, legend, legend markers/labels/values, donut center, the Other slice (`otherSlice`, fill only: `backgroundColor`, default `#8E96A8`), and state messages |
 | `centerNumberFormat` | Donut Metric Value and Total center formatting |
 | `dataItems[].presentation` | Per-slice (per-metric) overrides of the chart-wide base, keyed by the same element categories (`slice`, `sliceBorders`, `sliceLabels`, `tooltip`, `legendMarker`, `legendLabel`, `legendValue`). Slice fill lives at `presentation.slice.backgroundColor`. |
 | `dataItems[].numberFormat` | Source data-item value formatting |
@@ -79,8 +79,19 @@ for one slice. Resolution order per property is:
 ```
 dataItems[].presentation.<slot>.<prop>   (per slice)
   → styleConfiguration.<slot>.<prop>     (all slices)
-    → theme / auto-palette               (default)
+    → styleConfiguration.palette[n]      (fill only, the chart's colours in drawn order)
+      → the site's colour                (fill only, slices split by site)
+        → theme / auto-palette           (default)
 ```
+
+`styleConfiguration.palette` takes up to 12 colour tokens or hex, in drawn order,
+and repeats when there are more slices: `"palette": ["#00876F", "info", "#D8692F"]`.
+It replaces the built-in colours and wins over site colours; leave it out to keep
+them. The Other slice keeps its own colour.
+
+A slice split by site takes its site's colour only when neither the slice nor the
+chart sets a fill: the colours on the widget come first. The render returns the
+site's colour as `dataItems[].modelColour`, beside the slice's own `colour`.
 
 Omit a property at any tier to inherit the tier below it.
 
@@ -119,7 +130,7 @@ cap templates widget-templates sample --widget-type pie --json > pie-sample.json
 jq '.payload' pie-sample.json > pie-widget.json
 ```
 
-Then edit `pie-widget.json`. This fragment shows the styling fields to keep:
+Then edit `pie-widget.json`. This fragment shows the styling fields to keep; in the file they sit under `widgetTemplate` (`.widgetTemplate.styleConfiguration` and so on), not at the root:
 
 ```json
 {
@@ -211,7 +222,7 @@ cap templates widget-templates get <widget-template-id> --json
 cap reporting widgets pie-chart <widget-template-id> \
   --org-nodes <org-node-id> \
   --data-interval month \
-  --periods "Jan 25" \
+  --periods "Jan 2025" \
   --json
 ```
 

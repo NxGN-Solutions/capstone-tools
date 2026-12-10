@@ -124,17 +124,17 @@ All other values within normal ranges ✅
 
 ```bash
 cap templates report-templates list --json
-# Found: ESG Report (rpt-123)
+# Found: ESG Report (<report-template-id>)
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval month \
   --periods "Mar 2025" \
   --json
 # Current values
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval month \
   --periods "Mar 2024,Apr 2024,May 2024,Jun 2024,Jul 2024,Aug 2024,Sep 2024,Oct 2024,Nov 2024,Dec 2024,Jan 2025,Feb 2025" \
   --json

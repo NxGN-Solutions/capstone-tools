@@ -11,7 +11,7 @@ almost always trace back to auth/tenant, not missing data:
 ```bash
 cap config set api-url <URL>   # 1. Point at the Capstone server
 cap auth login                 # 2. Identity OIDC login (opens browser; --device for SSH)
-cap auth whoami                # 3. Confirm identity, tenant, and accessible tenants
+cap auth whoami                # 3. Confirm who you are and the current tenant
 ```
 
 If something looks wrong (or every command returns empty), run `cap status` and
@@ -48,23 +48,28 @@ cap meta lookups list # All known lookup names across CLI domains (then: meta lo
 - Most reporting commands require `--data-interval` and `--periods`.
 - `notifications templates` (`create`/`get`/`list`/`save`/`delete`/`download-excel`/`upload-excel`/`tokens`/`lint`)
   administers notification templates, and `notifications rules`
-  (`create`/`get`/`list`/`save`/`delete`/`download-excel`/`upload-excel`/`lint`) administers
-  notification rules; `create` and `save` accept the output of `get --json` as is;
-  see [reference/commands.md](./reference/commands.md#notification-templates).
+  (`create`/`get`/`list`/`save`/`delete`/`download-excel`/`upload-excel`/`lint`/`runs`/`recipients`)
+  administers notification rules; `create` and `save` accept the output of `get --json` as is;
+  see [reference/commands.md](./reference/commands.md#notification-templates) and
+  [Notification Rules](./reference/commands.md#notification-rules), with an example rule and the
+  option ids. Recipe: [Set Up a Notification Rule](./recipes/configuration/set-up-notification-rule.md).
   `notifications rules lint` checks a rule without saving it and, with `--json`, returns its
   next five sends (exit code 2 on errors; see
   [reference/commands.md](./reference/commands.md#notification-rules)).
 - To check what a rule sent: `notifications rules runs <id>` lists its runs (people found and
   emails queued), `notifications delivery-log list --rule <id>` lists the emails, and
-  `notifications rules recipients <id>` lists who the rule can reach. `security users get
+  `notifications rules recipients <id>` lists who is granted on the rule's site and discipline
+  (for a "change request awaiting decision" rule it also says that each mail goes only to the
+  people who can decide the waiting values). `security users get
   <id-or-email>` shows a user's template grants and "Authorize all" scopes; see
   [reference/commands.md](./reference/commands.md#notification-delivery-log).
 - A notification template is **Written for** one event, one event's summary, or its type's digest.
   Its `eventType` names the event, for example `"eventType": {"id": 3, "name": "Input Value Captured"}`
-  (the `id` is what is saved: 2 Change Request Validated, 3 Input Value Captured, 4 Validation
-  Completed, 5 Data Lock Applied, 6 AI Key Failing, 7 AI Key Recovered, and the summaries 8 Input
-  Value Captured Summary, 9 Validation Completed Summary, 10 Change Request Validated Summary,
-  11 Data Lock Applied Summary). A null or omitted `eventType` makes
+  (the `id` is what is saved: 1 Change Request Awaiting Decision, 2 Change Request Validated,
+  3 Input Value Captured, 4 Validation Completed, 5 Data Lock Applied, 6 AI Key Failing, 7 AI Key
+  Recovered, and the summaries 8 Input Value Captured Summary, 9 Validation Completed Summary,
+  10 Change Request Validated Summary, 11 Data Lock Applied Summary, 12 Change Request Awaiting
+  Decision Summary). A null or omitted `eventType` makes
   it the type's digest: Pending capture digest, Pending validation digest, Pending change requests
   digest or Data feed changes digest. An Event Driven rule needs an event template (or, when it
   sends a summary, that event's summary template), and a Scheduled rule needs a digest. `notifications templates tokens` lists the tokens each
@@ -83,7 +88,7 @@ cap meta lookups list # All known lookup names across CLI domains (then: meta lo
   `periodEndOffsetDays` (signed days from the period's last day, -31 to 31, e.g.
   `[-5, -3, 0]`) and `fireTime` (`HH:mm`), all in the rule's `timeZoneId`. A
   reminder that fires after period end still chases the period that just ended.
-  `rules list` shows each rule's schedule; `rules get` shows the fields. Trigger
+  `rules list` shows each rule's schedule; `rules get --json` shows every field. Trigger
   type Both is retired: existing Both rules became Scheduled, and a rule saved or
   uploaded as Both is refused. A refused rule save reports every issue at once as
   `field: message` lines (the field-keyed `{ "errors": ... }` body); `upload-excel`
@@ -98,8 +103,8 @@ cap meta lookups list # All known lookup names across CLI domains (then: meta lo
   Excel column "Tell People Whose Value Was Replaced"), the person whose value the feed replaced,
   once per change. A template's type cannot change while a rule uses it, so it cannot move to or
   from Data Feed Changes.
-- An Event Driven rule on Input Value Captured, Validation Completed, Change Request Validated or
-  Data Lock Applied has **Send** (`priority`): `{"id": 0, "name": "Each time"}` mails each event within
+- An Event Driven rule on Input Value Captured, Validation Completed, Change Request Validated,
+  Change Request Awaiting Decision or Data Lock Applied has **Send** (`priority`): `{"id": 0, "name": "Each time"}` mails each event within
   about a minute; `{"id": 1, "name": "Summary"}` mails each recipient one summary of the events since
   the previous send, on the rule's schedule (the same `cronExpression` or period-end fields and
   `timeZoneId` as a scheduled rule, sends at most 120 days apart). AI key rules always send each time.
@@ -114,8 +119,10 @@ cap meta lookups list # All known lookup names across CLI domains (then: meta lo
   scope. An older workbook's `Priority` and `Digest Group` columns are ignored.
 - Capture and report templates have `showRowsWithValuesFilter` (let viewers
   switch between all rows and rows with values; `showOnlyRowsWithValues` is the
-  default and applies as-is when the flag is false).
-- Capture templates have `showPendingFilter` (offer a "Show pending only" toggle
-  on the capture and validation grids) and `showOnlyPending` (open with it on:
+  default and applies as-is when the flag is false), and `showOnlyOffTarget` with
+  `showOffTargetFilter` (only rows with a value in a Watch or Bad range; one rows
+  choice at a time).
+- Capture templates have `showPendingFilter` (offer a "Needs my action" choice
+  on the Rows filter of the capture and validation grids) and `showOnlyPending` (open on it:
   capture shows only values still to capture, validation only values waiting
   for the viewing user). Reminder email links open templates with it on.

@@ -38,7 +38,7 @@ Both location arguments are required.
 model_orgNodes_list()
 ```
 
-Match location names from the response `gridRows`. Extract the `id` for each matching org node.
+Match location names from the text rows (or pass `search`). Take the `ID` column for each matching org node.
 
 **If ambiguous:** "I found 'Site A' and 'Site Alpha'. Which did you mean?"
 
@@ -75,7 +75,7 @@ data_computedValues_list({
 ### 5. Compare metrics
 
 For each metric present in both responses:
-- Extract values from data rows (`isDataRow: true`)
+- Read each metric's value from the response table (`Metric` column, then the period column); remove the `,` thousands separators before arithmetic and treat `-` as no value
 - Calculate absolute and percentage differences
 - Determine which location performs better
 

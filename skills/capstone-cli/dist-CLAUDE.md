@@ -62,7 +62,8 @@ cap auth login --no-browser    # Print authorize URL
 cap auth whoami
 ```
 
-This shows your username, current tenant, and accessible tenants.
+This shows how you are signed in and your current tenant. Run `cap auth tenants` to list the tenants you can
+switch to.
 
 **4. Switch tenant (if needed):**
 
@@ -258,8 +259,8 @@ to confirm the current contract.
 
 ## Model Build And Restore Workflows
 
-Load tenant builds with the same Excel upload the web app uses. Masterdata and
-model commands take the workbook positionally; template commands take it with `-f`:
+Load tenant builds with the same Excel upload the web app uses. Every
+upload takes the workbook as a bare path (`-f` and `--file` work too):
 
 ```
 cap masterdata units upload-excel units.xlsx --json
@@ -268,8 +269,8 @@ cap masterdata disciplines upload-excel disciplines.xlsx --json
 cap masterdata frameworks upload-excel frameworks.xlsx --json
 cap model inputs upload-excel inputs.xlsx --json
 cap model calculations upload-excel calculations.xlsx --json
-cap templates widget-templates upload-excel -f widget-templates.xlsx --json
-cap templates dashboard-templates upload-excel -f dashboard-templates.xlsx --json
+cap templates widget-templates upload-excel widget-templates.xlsx --json
+cap templates dashboard-templates upload-excel dashboard-templates.xlsx --json
 ```
 
 Upload results carry row/cell diagnostics. For a single item kept as JSON, use
@@ -296,9 +297,10 @@ and **Engine Evaluation Order** in `reference/model-building.md`. They cover:
 An Excel upload that changes an input's Data Interval deletes that input's values.
 
 When styling dashboards and widgets, follow `reference/dashboard-design-system.md`.
-Never add accents (`accentColor`, `accentSide`, `accentWidth`) to the header, tabs,
-sections, cards, text blocks or other widgets unless the user asks for accents on
-that kind of element.
+Never add accents to the header, tabs, sections, cards, text blocks or other widgets
+unless the user asks for accents on that kind of element. Set the dashboard's look
+through its header, tab strip and section fields (accents there are `accentColor`
+and `accentWidth`); `accentSide` belongs to widget templates only.
 
 ## JSON Output — Critical Details
 
@@ -353,6 +355,7 @@ For standard workflows, **read the recipe first** from `docs/recipes/`. Recipes 
 | Explore what data exists | `docs/recipes/exploration/discover-tenant-structure.md` |
 | Analyze a specific metric | `docs/recipes/exploration/talk-to-your-data.md` |
 | Get dashboard insights | `docs/recipes/exploration/talk-to-your-dashboard.md` |
+| Find who changed a setup item | `docs/recipes/exploration/find-who-changed-setup.md` |
 | Compare locations | `docs/recipes/analysis/compare-operations.md` |
 | Compare dashboards across time/location | `docs/recipes/analysis/dashboard-comparison.md` |
 | Deep cross-metric analysis | `docs/recipes/analysis/deep-dashboard-analysis.md` |
@@ -361,9 +364,12 @@ For standard workflows, **read the recipe first** from `docs/recipes/`. Recipes 
 | Track actuals vs targets | `docs/recipes/analysis/target-gap-analysis.md` |
 | Verify data flows | `docs/recipes/reporting/verify-data.md` |
 | Generate written summary | `docs/recipes/reporting/generate-narrative.md` |
+| Review what values changed at a site | `docs/recipes/reporting/review-data-changes.md` |
 | Create a metric | `docs/recipes/configuration/create-metric.md` |
 | Create a calculation | `docs/recipes/configuration/create-calculation.md` |
 | Create a narrative | `docs/recipes/configuration/create-narrative.md` |
+| Set up a framework (tree, attribute types) | `docs/recipes/configuration/build-framework.md` |
+| Add, rename, move or delete org nodes | `docs/recipes/configuration/build-org-structure.md` |
 | Link metrics to framework items | `docs/recipes/configuration/map-metrics-to-frameworks.md` |
 | Set site overrides or exclusions | `docs/recipes/configuration/set-site-overrides-and-exclusions.md` |
 | Create a widget | `docs/recipes/configuration/create-widget-template.md` |
@@ -374,8 +380,12 @@ For standard workflows, **read the recipe first** from `docs/recipes/`. Recipes 
 | Set up a data source | `docs/recipes/configuration/set-up-data-source.md` |
 | Seed a tenant | `docs/recipes/data-management/seed-tenant.md` |
 | Enter data | `docs/recipes/data-management/enter-data.md` |
+| Capture narrative text | `docs/recipes/data-management/capture-narrative-text.md` |
 | Bulk import from Excel | `docs/recipes/data-management/bulk-import.md` |
+| Raise a change request | `docs/recipes/data-management/raise-change-request.md` |
 | Review approvals | `docs/recipes/data-management/review-approvals.md` |
+| Bulk validate data | `docs/recipes/data-management/bulk-validate-data.md` |
+| Close a reporting period | `docs/recipes/data-management/close-reporting-period.md` |
 | Check data completeness | `docs/recipes/exploration/check-completeness.md` |
 
 ## Reference Documentation

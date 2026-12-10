@@ -24,10 +24,8 @@ Resources are **read-only data** that Claude can access automatically. They're l
 Current user identity and tenant context.
 
 **Content:**
-- User name and email
-- Current tenant name and ID
-- User roles and permissions
-- Default language
+- `user` (email) and `displayName`
+- `currentTenant` with `id` and `name`; left out when no workspace is selected
 
 **Updates:** On authentication or tenant change.
 
@@ -62,9 +60,10 @@ methods: use `model_metrics_list` or `model_metrics_get` for those. When `totalC
 Organization structure tree.
 
 **Content:**
-- All org nodes with names and levels
-- Parent-child relationships (`parentId` and `parentName` per node)
-- Tree paths (e.g., "Corporate > Region 1 > Site A")
+- `totalCount`, the tenant's `attributeTypes`, and every org node the signed-in user may see, with `id`, `name`, `icon` and `attributeValues` (in `attributeTypes` order)
+- Parent-child relationships (`parentId` and `parentName` per node; both left out for a top-level node)
+- Tree paths with `->` between levels (e.g., "Corporate->Region 1->Site A")
+- No level or org node template field: work out depth from the number of `->` in `path`, or by following `parentId`
 
 **Cache TTL:** 5 minutes.
 
@@ -77,9 +76,9 @@ Organization structure tree.
 Discipline (metric category) hierarchy.
 
 **Content:**
-- All disciplines with names
-- Parent-child relationships
-- Category structure (e.g., Environmental > Energy > Electricity)
+- Every discipline the caller can see (View or Edit grants, plus the disciplines below them), with id, name and path
+- No parent ids and no level field: read the hierarchy from `path` (e.g., `Environmental->Energy->Electricity`); depth is the number of `->`
+- The discipline attribute types
 
 **Cache TTL:** 5 minutes.
 
@@ -93,8 +92,8 @@ Reporting framework hierarchy.
 
 **Content:**
 - All frameworks (GRI, SASB, CDP, TCFD, etc.)
-- Framework nodes representing disclosure topics
-- Parent-child relationships
+- Framework nodes representing disclosure topics, each with `id`, `name` and `path`
+- No parent ids: read the hierarchy from `path`
 
 **Cache TTL:** 5 minutes.
 
@@ -104,15 +103,15 @@ Reporting framework hierarchy.
 
 ### `capstone://data/availability`
 
-Data availability by time period.
+Data availability by time period, for day periods only.
 
 **Content:**
-- Which time periods have data
-- Coverage indicators per data interval
+- `dataInterval`, `earliestDate` and `latestDate` (left out when there is no data), `availablePeriods` and `scope`
+- Which day periods have data, across every metric and org node. The resource sends a default request, which asks for day periods; for months, quarters or years call the `data_availability` tool with `dataInterval` (`month`, `quarter` or `year`)
 
 **Cache TTL:** 1 minute (shorter because data changes more frequently).
 
-**Use:** Find periods with data before running queries. Avoid querying empty periods.
+**Use:** Check whether there is any data and its date range. To find months, quarters or years with data, use the `data_availability` tool.
 
 ---
 
@@ -142,8 +141,8 @@ Check resources first to avoid unnecessary tool calls:
 ```
 1. Check capstone://model/metrics → already know metric names and IDs
 2. Check capstone://model/organization → already know org node IDs
-3. Check capstone://data/availability → know which periods have data
-4. Call data_computedValues_list → get the actual values (only 1 tool call)
+3. Call data_availability (dataInterval: "quarter") → know which quarters have data
+4. Call data_computedValues_list → get the actual values
 ```
 
 Without resources, this would require 3 discovery tool calls before the data query.

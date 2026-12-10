@@ -1,6 +1,9 @@
 # Recipe: Generate Narrative
 
 > Write a human-readable executive summary of performance.
+>
+> To write a narrative's text for a site and period in Capstone, use
+> [Capture Narrative Text](../data-management/capture-narrative-text.md).
 
 ## When to Use
 
@@ -144,22 +147,22 @@ cap model metrics list --json
 # Selecting key ESG metrics
 
 cap templates report-templates list --json
-# Found: ESG Report (rpt-123)
+# Found: ESG Report (<report-template-id>)
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval quarter \
   --periods "Q1 FY 25" \
   --json
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval quarter \
   --periods "Q4 FY 24" \
   --json
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval quarter \
   --periods "Q1 FY 24" \
   --json

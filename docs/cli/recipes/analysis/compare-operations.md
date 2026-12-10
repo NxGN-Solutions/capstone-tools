@@ -140,23 +140,23 @@ cap reporting computed-values list \
 **Claude:**
 ```bash
 cap masterdata org-nodes list --json
-# Found: Site A (org-123), Site B (org-456)
+# Found: Site A (<site-a-org-node-id>), Site B (<site-b-org-node-id>)
 
 cap templates report-templates list --json
-# Found: ESG Report (rpt-789) - includes emissions
+# Found: ESG Report (<report-template-id>) - includes emissions
 
 cap reporting computed-values list \
-  --template rpt-789 \
+  --template <report-template-id> \
   --data-interval quarter \
-  --org-nodes org-123 \
+  --org-nodes <site-a-org-node-id> \
   --periods "Q1 FY 25" \
   --json
 # Site A: 450 tonnes
 
 cap reporting computed-values list \
-  --template rpt-789 \
+  --template <report-template-id> \
   --data-interval quarter \
-  --org-nodes org-456 \
+  --org-nodes <site-b-org-node-id> \
   --periods "Q1 FY 25" \
   --json
 # Site B: 520 tonnes

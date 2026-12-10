@@ -26,7 +26,7 @@ cap reporting widgets gauge --help
 | Command | JSON Root |
 |---------|-----------|
 | `cap templates widget-templates sample --widget-type gauge --json` | `.payload.widgetTemplate` contains the save-ready sample body. |
-| `cap templates widget-templates schema --widget-type gauge --json` | `.fieldLookups[]` holds the gauge shapes and range colour values; `.optionalFields[]` holds the scale and style bounds. |
+| `cap templates widget-templates schema --widget-type gauge --json` | `.fieldLookups[]` holds the gauge shapes (`gaugeShape`); `.optionalFields[]` holds the scale and style bounds. |
 | `cap templates widget-templates get <id> --json` | `.widgetTemplate` contains the editable full DTO. |
 | `cap reporting widgets gauge <id> ... --json` | Top-level render contract: `value`, `arcs`, `edges`, `distance`, `offScale`, the scale settings and `styleConfiguration`. |
 

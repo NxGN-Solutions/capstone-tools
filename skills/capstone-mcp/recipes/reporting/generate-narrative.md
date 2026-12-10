@@ -59,9 +59,12 @@ If comparison is useful, the query above already includes multiple periods. Calc
 
 ### 4. Get AI insights (optional)
 
+Find the section first: `templates_dashboards_get` lists the dashboard's tree items; use the id of a section that holds a widget of type AI Summary.
+
 ```
 apps_widget_aiSummary({
   dashboardTemplateId: "<dashboard-id>",
+  dashboardTemplateNodeId: "<ai-summary-section-id>",
   orgNodeId: "<root-org-id>",
   startDate: "2024-10-01",
   endDate: "2025-03-31",
@@ -137,11 +140,11 @@ templates_dashboards_list()
 → Found: ESG Executive Dashboard (dash-abc123)
 
 model_orgNodes_list()
-→ Root org node: Corporate (org-root)
+→ Root org node: Corporate (<root-org-node-id>)
 
 reporting_dashboards_getData({
   dashboardTemplateId: "dash-abc123",
-  orgNodeId: "org-root",
+  orgNodeId: "<root-org-node-id>",
   periodType: "quarter",
   periodCount: 4
 })
@@ -149,7 +152,8 @@ reporting_dashboards_getData({
 
 apps_widget_aiSummary({
   dashboardTemplateId: "dash-abc123",
-  orgNodeId: "org-root",
+  dashboardTemplateNodeId: "<ai-summary-section-id>",
+  orgNodeId: "<root-org-node-id>",
   startDate: "2024-04-01",
   endDate: "2025-03-31",
   timePeriodType: "quarter"

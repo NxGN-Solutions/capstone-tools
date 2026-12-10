@@ -38,7 +38,7 @@ Both arguments are optional — defaults to all metrics with targets in the most
 model_metrics_list()
 ```
 
-Filter the response `gridRows` to identify metrics that have target values configured. Note their IDs and names.
+Read the response table (`Name` and `ID` columns) to identify the target metrics and the metrics they measure. Note their IDs and names.
 
 ### 2. Resolve report template
 
@@ -59,7 +59,7 @@ data_computedValues_list({
 })
 ```
 
-Parse the response: extract values from rows where `isDataRow: true`, aligning with `timePeriodColumns` by index.
+Parse the response table: read each metric's value from its row under the period column. Remove the `,` thousands separators before arithmetic and treat `-` as no value.
 
 ### 4. Calculate gaps
 

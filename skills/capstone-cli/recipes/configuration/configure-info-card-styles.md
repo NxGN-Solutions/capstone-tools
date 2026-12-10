@@ -118,6 +118,8 @@ With `showLabel: true` the card also writes the reading after the direction
 word ("Up Bad"). A viewer who turns conditional formatting off sees direction
 colours only.
 
+`trend.showLabel` `false` hides the direction word beside a plain trend arrow; absent or `true` shows it.
+
 `trend.shape` is `"Plain"` (the default when absent: the arrow and word in the
 text) or `"Pill"`: a small chip in the reading's colours that always names the
 direction, and the reading when the ranges give one ("Down · Good"), whatever
@@ -136,11 +138,18 @@ Two settings shape how a reading looks:
   (the icon and word in the reading's colour, no fill). `reading` takes only
   `shape`; its colours always come from the ranges. With formatting off, a
   chip turns grey and keeps its word.
+- `rangeIcon` sets how a value's range icon looks: `colorBy` `"Value"`
+  (default, the value's colour) or `"Reading"` (the range's good, watch or
+  bad colour; on a solid range fill the icon keeps the value's colour),
+  `weight` `"Solid"` (default) or `"Outline"`, and `size` `"Small"`,
+  `"Regular"` (default) or `"Large"`. Tables take the same `rangeIcon`.
+  Downloads and MCP renders draw no range icons.
 
 ```json
 "styleConfiguration": {
   "value": { "rangeFill": false },
   "reading": { "shape": "Chip" },
+  "rangeIcon": { "colorBy": "Reading", "weight": "Outline", "size": "Small" },
   "trend": { "shape": "Pill" }
 }
 ```
@@ -151,15 +160,24 @@ one through its `dataItems[].trendLine`; see the widget template recipe):
 - `colorBy`: `"Range"` (the default when absent) draws each part of a line in
   the colour its metric's range gives that period, in the range's solid colour
   (`danger-subtle` draws as `danger`); a part whose range has no colour takes
-  `lineColor`. `"Single"` draws the whole line and its end dot in `lineColor`.
+  `lineColor`. `"Single"` draws the whole line in `lineColor`.
   With formatting off, a line is always one colour.
+- `dotColorBy`: the end dot's colour, `"Range"` (its last period's range
+  colour) or `"Single"` (`lineColor`); absent follows `colorBy`. Use
+  `"colorBy": "Single"` with `"dotColorBy": "Range"` for a quiet line that
+  still ends on its reading.
 - `lineColor`: a registry token or safe hex; absent is `info`.
 - `targetColor`: the dashed target line's colour; absent is `text-muted`.
 - `width`: `"Thin"`, `"Regular"` (the default when absent) or `"Bold"`.
+- `targetWidth`: the dashed target's width, `"Thin"`, `"Regular"` (default)
+  or `"Bold"`.
+- `showLabels`: `false` hides the periods and target key under the line, on
+  the dashboard, in downloads and in the MCP card; absent shows them. The
+  CLI's Under the value column keeps the caption as data.
 
 ```json
 "styleConfiguration": {
-  "trendLine": { "colorBy": "Single", "lineColor": "primary", "width": "Bold" }
+  "trendLine": { "colorBy": "Single", "lineColor": "text-muted", "dotColorBy": "Range", "targetWidth": "Thin", "showLabels": false }
 }
 ```
 
@@ -173,7 +191,7 @@ the same code and words on every channel. Each issue's `field` is
 | Code | When | Message |
 |------|------|---------|
 | `StyleSlotValueInvalid` (error) | A value outside its rules, such as a font size of 120 | `A style value is not valid: styleConfiguration.value.fontSize (8 to 96).` |
-| `StyleSlotPropertyUnsupported` (error) | A setting the part doesn't have: `padding`, `gap` or an accent field off `panel`, or a table-only setting such as `lineHeight` | `This style setting is not supported: styleConfiguration.title.padding. Use one of: …` (the settings that part has) |
+| `StyleSlotPropertyUnsupported` (error) | A setting the part doesn't have: `padding`, `gap`, `accentSide` or `accentWidth` off `panel`, or a table-only setting such as `lineHeight`. An `accentColor` on a text part is accepted, but only the panel draws an accent, so Save clears it (note `SettingRetiredCleared`); on `trend` it becomes the colour of each direction that has none (note `SettingRetiredMapped`) | `This style setting is not supported: styleConfiguration.title.padding. Use one of: …` (the settings that part has) |
 | `StyleSlotPropertyUnsupported` (error; a warning when the saved card already has that setting) | A setting the part doesn't draw: anything but `borderColor` and `borderWidth` on `separators`, or `unit.textAlign` | `This style setting is not supported: styleConfiguration.separators.fontSize. Use one of: borderColor, borderWidth.` |
 | `TrendIconWithoutLabel` (warning) | A trend direction with `icon: "none"` while `showLabel` is not `true`: only its colour shows the direction | `The unknown trend has no icon and no label, so only its colour shows it. Pick an icon or turn on Show direction label.` |
 | `TrendRangesGiveNoVerdict` (note; `field` is the text field, such as `footnote`, and `params` carry `metric`) | Colour by is Reading and a `#trend` token's metric has no range of its own that reads good, watch or bad, so its arrow shows its direction colour | `#trend on Energy intensity is coloured by direction, not by its ranges: none of its ranges reads good, watch or bad.` |
@@ -624,7 +642,7 @@ style configuration returned to the dashboard renderer.
 | Border is missing | Set both `borderColor` and `borderWidth` greater than `0` |
 | Accent edge is missing | Set `panel.accentColor`, `panel.accentSide`, and `panel.accentWidth` greater than `0` |
 | Padding `0` still leaves outside spacing | That spacing is dashboard layout padding or dashboard chrome, not Info Card internal padding |
-| Trend shows the wrong business color | Trend direction follows numeric sign only; swap `trend.up.color` and `trend.down.color` for metrics where higher is good |
+| Trend shows the wrong business color | By default (`trend.colorBy` `"Reading"`) the trend metric's ranges colour the arrow, and the direction colours apply only when its ranges give no verdict (note `TrendRangesGiveNoVerdict`): give the metric ranges that read good, watch or bad. With `colorBy: "Direction"` the colour follows the sign; swap `trend.up.color` and `trend.down.color` for metrics where lower is better |
 | Trend token shows a GUID in raw JSON | Raw CLI JSON stores metric IDs; verify rendered output with `cap reporting widgets info-card ... --json` |
 | Dynamic card returns no value | Set a non-`None` `timePeriodAggregationMethod` for dynamic single-value cards |
 

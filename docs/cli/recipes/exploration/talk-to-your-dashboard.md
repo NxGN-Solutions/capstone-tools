@@ -195,7 +195,7 @@ cap reporting widgets pie-chart <widget-template-id> \
 cap reporting widgets xy-chart <widget-template-id> \
   --org-nodes <org-node-id> \
   --data-interval month \
-  --periods "Jan 25, Feb 25, Mar 25" \
+  --periods "Jan 2025, Feb 2025, Mar 2025" \
   --json
 ```
 
@@ -208,11 +208,28 @@ cap reporting widgets table <widget-template-id> \
   --json
 ```
 
-**Required parameters for all type-specific widgets:**
+**Gauge:** (one site only)
+```bash
+cap reporting widgets gauge <widget-template-id> \
+  --org-nodes <org-node-id> \
+  --periods "Q1 FY 25" \
+  --json
+```
+
+**Text Block:** (resolved commentary and tokens; narrative tokens need one site)
+```bash
+cap reporting widgets text-block <widget-template-id> \
+  --org-nodes <org-node-id> \
+  --periods "Q1 FY 25" \
+  --json
+```
+
+**Parameters for all type-specific widgets:**
 - Widget template ID (positional argument)
-- `--org-nodes` — At least one org node
-- `--data-interval` — day/week/month/quarter/year
+- `--org-nodes` — At least one org node (a gauge takes exactly one)
 - `--periods` — Comma-separated period names
+- `--data-interval` — optional: day/week/month/quarter/year or match-selected. A widget that fixes its interval reads at
+  its own; for a following widget this is the interval it reads at, else its own default
 
 ---
 
@@ -239,8 +256,9 @@ cap reporting dashboards get-data <dashboard-template-id> \
 - `--scope peers|descendants` — Control which widgets to include (default: descendants)
 
 **Scope behavior:**
-- `descendants` (default): All widgets from the layout node and its children
-- `peers`: Only widgets from sibling nodes at the same level
+- `descendants` (default): the layout node's widgets and every section under it; with no `--layout-node`, every widget on the dashboard
+- `peers`: the layout node's widgets and those of the sections beside it (same parent), without their subsections; with no `--layout-node`, only the widgets of the top-level sections
+- An AI Summary is never included, and a `--layout-node` that is not in the dashboard is refused
 
 **Response:**
 CSV data containing all widget values, which Claude can parse and analyze for cross-metric patterns.
@@ -335,30 +353,30 @@ social, and governance performance for executive leadership.
 **Claude:**
 ```bash
 cap templates dashboard-templates list --json
-# Found: ESG Executive Dashboard (dash-123)
+# Found: ESG Executive Dashboard (<dashboard-id>)
 
-cap templates dashboard-templates get dash-123 --json
+cap templates dashboard-templates get <dashboard-id> --json
 # Structure: 3 sections, 9 widgets (widget-001, widget-002, widget-003, ...)
 
 cap masterdata org-nodes list --json
-# Found root org node: org-root
+# Found root org node: <root-org-node-id>
 
 cap reporting widgets info-card widget-001 \
-  --org-nodes org-root \
+  --org-nodes <root-org-node-id> \
   --data-interval quarter \
   --periods "Q1 FY 25, Q2 FY 25, Q3 FY 25, Q4 FY 25" \
   --json
 
 cap reporting widgets pie-chart widget-002 \
-  --org-nodes org-root \
+  --org-nodes <root-org-node-id> \
   --data-interval quarter \
   --periods "Q1 FY 25" \
   --json
 
 cap reporting widgets xy-chart widget-003 \
-  --org-nodes org-root \
+  --org-nodes <root-org-node-id> \
   --data-interval month \
-  --periods "Jan 25, Feb 25, Mar 25" \
+  --periods "Jan 2025, Feb 2025, Mar 2025" \
   --json
 # ... data for each widget
 ```

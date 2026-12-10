@@ -35,8 +35,9 @@ Capstone is a **data management platform** for organizations that need to consol
 | Dashboard layout, page configuration | Dashboard Template | `templates_dashboards_list` | Organizes widgets into sections |
 | Data entry form, capture sheet | Capture Template | `templates_captures_list` | Defines data entry structure |
 | Report layout, spreadsheet template | Report Template | `templates_reports_list` | Defines report structure |
-| Edit request, correction request | Change Request | Not in MCP v1 | Use CLI for change requests |
+| Edit request, correction request | Change Request | `data_changeRequests_list` | Read-only list; raise and decide in the CLI or the app |
 | Period freeze, lock, close period | Data Lock | Not in MCP v1 | Use CLI for data locks |
+| Reminder, alert, scheduled email | Notification rule | Not in MCP | Create, check and follow rules with the CLI: `cap notifications rules list/get/create/save/lint/runs/recipients`. MCP has only `notifications_deliveryLog_summary` (failed emails) |
 | Organization, company, client | Tenant | `auth_tenants_list`, `auth_switchTenant` | Isolated data environment |
 
 > **Full glossary:** [reference/glossary.md](reference/glossary.md)
@@ -49,7 +50,7 @@ MCP provides three integration mechanisms:
 
 | Mechanism | How It Works | User Experience |
 |-----------|-------------|-----------------|
-| **Tools** (45) | You call them directly — invisible to user | User sees results, not tool calls |
+| **Tools** (71) | You call them directly — invisible to user | User sees results, not tool calls |
 | **Resources** (7) | Auto-loaded context about the tenant | You already know the org structure, metrics, etc. |
 | **Prompts** (8) | User invokes via slash commands (e.g., `/target-gap-analysis`) | Guided multi-step workflows |
 
@@ -72,7 +73,7 @@ Resources provide pre-loaded context:
 - `capstone://model/organization` — Org hierarchy (sites, regions)
 - `capstone://model/disciplines` — Metric categories
 - `capstone://model/frameworks` — Reporting frameworks
-- `capstone://data/availability` — Which periods have data
+- `capstone://data/availability` — Which day periods have data (use `data_availability` for months, quarters, years)
 - `capstone://user/context` — Current user and tenant
 
 ### 3. Query Data
@@ -112,7 +113,7 @@ Which would you like to analyze?"
 ```
 
 **When the user doesn't specify a period:**
-Check `capstone://data/availability` or `data_availability` to find the most recent period with data, and confirm: "I'll use the most recent quarter with data (Q4 2024). Is that right?"
+Call `data_availability` with the interval you need (for example `dataInterval: "quarter"`) to find the most recent period with data, and confirm: "I'll use the most recent quarter with data (Q4 FY 24). Is that right?" The `capstone://data/availability` resource lists day periods only.
 
 ---
 
@@ -143,11 +144,11 @@ When the user's request matches a prompt, use it. Prompts encode best-practice w
 |----------|-------|---------|
 | **Auth** (6) | `auth_login`, `auth_logout`, `auth_whoami`, `auth_tenants_list`, `auth_switchTenant`, `auth_languages_list` | Identity OIDC (PKCE) + API key + tenant switching |
 | **Model** (12) | `model_metrics_list`, `model_metrics_get`, `model_orgNodes_list`, `model_frameworks_list`, `model_metricFrameworkNodes_list`, `model_disciplines_list`, `model_inputOverrides_list`, `model_inputOverrides_get`, `model_calculationOverrides_list`, `model_calculationOverrides_get`, `model_inputs_lint`, `model_calculations_lint` | Read model structure and org-node overrides; check an input or calculation before saving it |
-| **Data** (10) | `data_timePeriods_list`, `data_availability`, `data_inputValues_list`, `data_inputValues_save`, `data_computedValues_list`, `data_computedValues_query`, `data_narrative_aggregation_status`, `data_recalculation_status`, `data_myWork`, `data_changeRequests_list` | Query and save data; whether calculations and rolled-up narrative text have caught up; what waits for me; change requests |
+| **Data** (12) | `data_timePeriods_list`, `data_availability`, `data_inputValues_list`, `data_inputValues_save`, `data_computedValues_list`, `data_computedValues_query`, `data_narrative_aggregation_status`, `data_integration_status`, `data_recalculation_status`, `data_myWork`, `data_changeRequests_list`, `data_changes_list` | Query and save data; whether calculations and rolled-up narrative text have caught up; what waits for me; change requests; who changed or decided which values |
 | **Reporting** (3) | `reporting_dashboards_getData`, `reporting_widgets_getData`, `reporting_completion_followUps` | Dashboard/widget data as CSV; who is late with capture or validation |
 | **Templates** (7) | `templates_dashboards_list`, `templates_widgets_list`, `templates_reports_list`, `templates_captures_list`, `templates_reports_get`, `templates_reports_resolve_content`, `templates_captures_get` | Discover and inspect templates |
-| **Template CRUD** (13) | `templates_widgets_get/create/save/delete/lint/preview`, `templates_reports_create/save/delete`, `templates_dashboards_get/create/save/delete` | Create, update, and delete widget/report/dashboard templates |
-| **Apps** (7) | `apps_dashboard_render`, `apps_widget_infoCard`, `apps_widget_pieChart`, `apps_widget_xyChart`, `apps_widget_table`, `apps_widget_aiSummary`, `apps_chart_render` | Visual widgets rendered in conversation |
+| **Template CRUD** (14) | `templates_widgets_get/create/save/delete/lint/preview`, `templates_reports_create/save/delete`, `templates_dashboards_get/create/save/delete/lint` | Create, update, and delete widget/report/dashboard templates |
+| **Apps** (9) | `apps_dashboard_render`, `apps_widget_infoCard`, `apps_widget_pieChart`, `apps_widget_xyChart`, `apps_widget_table`, `apps_widget_gauge`, `apps_widget_textBlock`, `apps_widget_aiSummary`, `apps_chart_render` | Visual widgets rendered in conversation |
 | **Notifications** (1) | `notifications_deliveryLog_summary` | Sends and failed notifications in the last days |
 | **Status** (2) | `status`, `version` | Server status, auth check and version |
 | **System** (4) | `system_tenantAiConfig_get`, `system_tenantAiConfig_set`, `system_tenantAiUsage_get`, `system_configuration_history_list` | Tenant AI settings and usage; who changed the setup |
@@ -170,11 +171,11 @@ When deciding which tool to use, follow this decision tree:
 | **Daily detail / anomaly detection** | `data_computedValues_list` (dataInterval=0) | Flexible aggregation control |
 | **Cross-site comparison** | `data_computedValues_list` (per-site orgNodeIds) | Flexible aggregation control |
 | **SEE a dashboard** | `apps_dashboard_render` | Visual HTML rendering |
-| **SEE a single widget** | `apps_widget_pieChart` / `apps_widget_xyChart` / `apps_widget_infoCard` / `apps_widget_table` | Visual HTML rendering |
+| **SEE a single widget** | `apps_widget_pieChart` / `apps_widget_xyChart` / `apps_widget_infoCard` / `apps_widget_table` / `apps_widget_gauge` / `apps_widget_textBlock` | Visual HTML rendering |
 | **Full dashboard CSV export** | `reporting_dashboards_getData` | Fixed widgets stay at their interval; `dataInterval` sets following widgets' interval |
 | **Check one widget's values** | `reporting_widgets_getData` | Fixed widgets stay at their interval; `dataInterval` sets following widgets' interval |
-| **Data quality / validation** | `data_inputValues_list` | Shows validation status + lock state |
-| **Edit/enter data** | `data_inputValues_save` | Upsert by business key |
+| **Data quality / validation** | `data_inputValues_list` | One status per row (most urgent, or Locked) and a Files count; no value ids |
+| **Edit/enter data** | `data_inputValues_save` | Update by id, or create/overwrite by metric + org node + period; cannot clear a value |
 | **AI insights** | `apps_widget_aiSummary` | Pre-generated server insights |
 | **Check a calculation before creating it with the CLI** | `model_calculations_lint` | Same errors as save, warnings and a suggested phase; saves nothing; needs permission to manage the model |
 
@@ -195,6 +196,8 @@ MCP Apps render interactive visualizations directly in the conversation. Use the
 | `apps_widget_pieChart` | Pie/donut chart with styled render metadata, shares and Other | "Show the energy breakdown" |
 | `apps_widget_xyChart` | Bar/line/column chart | "Show the emissions trend" |
 | `apps_widget_table` | Table widget | "Show the metric table" |
+| `apps_widget_gauge` | One KPI at one site on a dial of its ranges | "Where is our water intensity against target?" |
+| `apps_widget_textBlock` | Dashboard text with resolved metric and narrative tokens | "Show the commentary block" |
 | `apps_widget_aiSummary` | AI-generated summary card | "Summarize the dashboard insights" |
 
 **When to use Apps vs raw data:**
@@ -234,7 +237,7 @@ MCP Apps render interactive visualizations directly in the conversation. Use the
 | `orgNodeId` | `model_orgNodes_list` | Most data and reporting tools |
 | `timePeriodNames` | `data_timePeriods_list` | Data queries (comma-separated period names) |
 | `periodType` + `periodCount` | — | Alternative to timePeriodNames (e.g., "quarter" + 4) |
-| `dataInterval` | Enum: Day(0), Week(1), Month(2), Quarter(3), Year(4) | All data/reporting tools |
+| `dataInterval` | Enum: Day(0), Week(1), Month(2), Quarter(3), Year(4); `data_availability` takes the word (`day` … `year`) | All data/reporting tools |
 | `dashboardTemplateId` | `templates_dashboards_list` | Dashboard tools |
 | `widgetTemplateId` | `templates_widgets_list` | Widget tools |
 | `templateId` | `templates_reports_list` | Computed value and input value queries |
@@ -258,7 +261,7 @@ When analyzing retrieved data, use these techniques based on the user's question
 | "On track?" | Actual vs target, gap % | 7.5% under budget — On Track |
 | "Normal?" | Mean + standard deviation from history | Value is 3.2 std dev above mean |
 | "Why?" | Compare to historical baseline, identify outliers | Spike coincides with new equipment |
-| "What's missing?" | Expected vs captured data points | 38 of 450 data points missing |
+| "What's missing?" | A progress report's counts (`/check-completeness`) | 83 of 585 expected values captured (14%) |
 
 ---
 
@@ -295,19 +298,23 @@ When analyzing retrieved data, use these techniques based on the user's question
 | Authentication (login, logout, whoami, tenants) | Yes | Identity PKCE + API key; tenant switch honors RequiresReauth |
 | Model read (Metrics, Org Nodes, Disciplines, Frameworks) | Yes | Read-only |
 | Data read (Time Periods, Availability, Input Values, Computed Values) | Yes | Full query support |
-| Data write (Input Values save) | Yes | Business-key upsert |
-| Narrative roll-up status | Yes | `data_narrative_aggregation_status`; the log and Retry waiting are web and CLI only |
+| Data write (Input Values save) | Yes | Update by id or write by cell; invalid items skipped, the rest saved |
+| Approve or reject input values, attached files | No | Web app or CLI (`cap data input-values validate`, `attachments`) |
+| Data change log (who changed, locked, approved or rejected values) | Yes | `data_changes_list`, read-only |
+| Narrative roll-up status | Yes | `data_narrative_aggregation_status`; the log is web and CLI only; Retry waiting is web only |
+| Integration status | Yes | `data_integration_status`: which data sources and exports failed or are overdue; the log is web and CLI only |
 | Reporting (Dashboard data, Widget data) | Yes | CSV + visualization |
 | People to follow up | Yes | `reporting_completion_followUps`: who is late with capture or validation |
 | My work, change requests | Yes | `data_myWork` (sheets waiting for me per gallery), `data_changeRequests_list` (views and tab counts) |
-| Workspace health | Yes | `data_recalculation_status`, `data_narrative_aggregation_status`, `notifications_deliveryLog_summary` (failed emails) |
+| Workspace health | Yes | `data_recalculation_status`, `data_narrative_aggregation_status`, `data_integration_status` (imports and exports), `notifications_deliveryLog_summary` (failed emails) |
 | MCP Apps (Dashboard render, Widget charts, AI Summary) | Yes | Interactive HTML in conversation |
-| Templates (List + Get for all template types) | Yes | Read-only |
-| Resources (6 auto-loaded contexts) | Yes | Cached model + data availability |
+| Templates (List + Get for widget, dashboard, capture and report templates) | Yes | Create, save and delete widget, report and dashboard templates; lint widget and dashboard templates; preview widget templates |
+| Resources (7 auto-loaded contexts) | Yes | Cached model + data availability |
 | Prompts (8 guided workflows) | Yes | Slash command invocation |
-| Excel import/export | No | Use CLI |
-| Change requests | No | Use CLI |
-| Data locks | No | Use CLI |
+| Excel import/export | No | Use the web app or CLI |
+| Change requests | List only (`data_changeRequests_list`) | Raise and decide in the CLI or the app |
+| Data locks | No | Use CLI; `data_changes_list` with `how` `DataLocks` lists who locked or unlocked what |
+| Notification rules and notification templates | No | Use CLI: `cap notifications rules ...`, `cap notifications templates ...`. Only the delivery log summary is in MCP (`notifications_deliveryLog_summary`) |
 | Metric/entity creation | No | Use CLI |
 | User/role management | No | Use CLI |
 | Attribute types | No | Use CLI |
@@ -337,7 +344,7 @@ When analyzing retrieved data, use these techniques based on the user's question
 
 - [CLI Skill](../capstone-cli/SKILL.md) — CLI interface (for Claude Code with Bash access)
 - [Recipes](./recipes/README.md) — Step-by-step workflow guides
-- [Tool Reference](./reference/tools.md) — All 68 tools with parameters and response formats
+- [Tool Reference](./reference/tools.md) — All 71 tools with parameters and response formats
 - [Glossary](./reference/glossary.md) — Detailed term definitions with MCP tools
 - [Data Model](./reference/data-model.md) — Enums, aggregation, query patterns
 - [Setup Guide](./setup.md) — Claude Desktop configuration (human-facing)

@@ -45,7 +45,7 @@ Errors in this mode use the same top-level fields with `ok: false`, `data:
 null`, and an error object containing `code`, `message`, `details`, and
 `retriable`.
 
-Some commands expose a command-specific `--output-version` option for legacy
+Some commands expose a command-specific `--output-version` option for wrapped
 detail envelopes. Prefer `cap schema --json` for command-specific arguments;
 the environment variable controls only the shared formatter envelope.
 
@@ -62,7 +62,7 @@ the live contract; the stable categories are:
 | `1` | General CLI failure | User cancellation, local process failure, or unexpected CLI exception. |
 | `2` | Validation/client-actionable failure | Unknown command, invalid option, missing argument, local file/schema validation, not found, API `400`, `404`, `409`, or `422`. |
 | `3` | Authentication/tenant failure | Missing/expired auth, missing tenant, API `401` or `403`. |
-| `4` | Server/API/network failure | Network failure, API `429`, API `5xx`, or malformed API response. |
+| `4` | Server/API/network failure | Network failure, API `429`, API `5xx`, malformed API response, or an async Excel upload that ended `Failed` (an input value upload with any row error ends `Failed`). |
 | `5` | Timeout | API `408` or CLI-controlled polling/command timeout. |
 | `6` | Partial result | Imports/uploads/checks that completed with row/item errors or strict audit findings. |
 
@@ -123,45 +123,58 @@ ID         | Name                  | Discipline        | Unit
 
 ## Tree List Output (Hierarchical Entities)
 
-Entities like org nodes, disciplines, and frameworks display as trees.
+Org nodes, disciplines and frameworks are trees, but `list` prints them as flat rows in tree order. Each row carries
+its full path (names joined with `->`) and its parent's id. Use those to rebuild the tree; top-level nodes are the
+rows with no `parentId` key (JSON output leaves empty fields out, such as a missing description).
 
 ### Table Mode
 
 ```
-ID         | Name                  | Level | Path
------------|-----------------------|-------|------------------------------
-<id>  | Corporate             | 0     | Corporate
-<id>  |   Region 1            | 1     | Corporate > Region 1
-<id>  |     Site A            | 2     | Corporate > Region 1 > Site A
-<id>  |     Site B            | 2     | Corporate > Region 1 > Site B
-<id>  |   Region 2            | 1     | Corporate > Region 2
+Tenant: ESG Demo
+
+ID       | Name     | Description | Path                  | Parent ID | Template
+---------|----------|-------------|-----------------------|-----------|---------
+019c...  | Group    | -           | Group                 | (root)    | -
+019c...  | North    | -           | Group->North          | 019c4...  | -
+019c...  | Shaft 1  | -           | Group->North->Shaft 1 | 019c4...  | -
+
+Showing 3 of 3 org nodes
 ```
 
-- Indentation indicates hierarchy depth
-- Path column shows the full breadcrumb
+`masterdata org-nodes list` shows the parent id. Its template column is `-` unless you list an org node template's
+org nodes with `--template <id>`; it then shows that template's id. `masterdata disciplines list`,
+`masterdata frameworks list` and the `model` aliases show the parent's path instead.
 
 ### JSON Mode
 
 ```json
 {
-  "items": [
+  "tenant": "ESG Demo",
+  "attributeTypes": ["Country"],
+  "data": [
     {
       "id": "<id>",
-      "name": "Corporate",
-      "level": 0,
-      "path": "Corporate",
-      "children": [
-        {
-          "id": "<id>",
-          "name": "Region 1",
-          "level": 1,
-          "path": "Corporate > Region 1"
-        }
-      ]
+      "name": "Group",
+      "path": "Group",
+      "attributeValues": [""]
+    },
+    {
+      "id": "<id>",
+      "parentId": "<group id>",
+      "name": "North",
+      "path": "Group->North",
+      "attributeValues": ["South Africa"]
     }
-  ]
+  ],
+  "pagination": { "offset": 0, "limit": 2, "total": 2 }
 }
 ```
+
+- `attributeValues` lines up with `attributeTypes`, one value per attribute type.
+- With no `--limit`, every matching row is returned and `limit` equals `total`. `total` always counts every match,
+  not only the rows on this page.
+- Narrow the list with `--parent <id>` (that node and everything under it), `--search <text>` (name, description or
+  path), and `--limit` / `--offset`.
 
 ---
 
@@ -255,7 +268,12 @@ inside CLI envelopes:
 | `cap data narrative-values list --json` | `{ "tenant": "...", "data": GetNarrativeValueTreeGridListResponse }` |
 | `cap data narrative-values get <id> --json` | `{ "tenant": "...", "narrativeValue": NarrativeValueDTO }` |
 | `cap data narrative-values history <id> --json` | `{ "tenant": "...", "narrativeValueId": "...", "changes": [NarrativeValueChangeDTO] }` |
-| `cap data change-requests list --json` | `{ "rows": [ChangeRequestGridRow], "totalCount": 3, "view": 4 }` (the API's list response; no tenant envelope) |
+| `cap data change-requests list --json` | `{ "rows": [ChangeRequestGridRow], "totalCount": 3, "view": 4 }` (the API's list response; no tenant envelope). Each row's `id` is the id `get`, `validate` and `delete` take |
+| `cap data change-requests list --counts --json` | the same, plus `"counts": { "waitingOnMeRequests": 1, "waitingOnMeValues": 2, "raisedByMe": 3 }` |
+| `cap data change-requests get <id> --json` | the request itself (no tenant envelope): `id`, `changeRequestNumber`, `orgNode`, `changeRequestStatus`, `timePeriodType`, `timePeriods`, `changeRequestReason`, `note`, `statusChanges`, `inputs`, `narratives`, `workflowSteps` |
+| `cap data change-requests create --file <f> --json` (and `save`) | `{ "success": true, "id": "..." }`; no number, read it with `get` |
+| `cap data change-requests validate <id> --json` | `{ "id": "...", "result": "approved", "decisions": { "items": [ { "inputValueId": "...", "changeRequestId": "...", "outcome": "Approved", "valueStatus": 3 } ], "summary": { "approved": 1, "movedOn": 0, "recorded": 0, "rejected": 0, "skipped": 0 } } }` |
+| `cap data change-requests delete <id> --json` | `{ "success": true, "deleted": "..." }` |
 | `cap data data-lock lock|unlock --json` | `{ "tenant": "...", "success": true, "id": "...", "action": "lock|unlock", ... }` |
 
 Use `--json` for every step in an automated narrative workflow. Table output is
@@ -308,7 +326,7 @@ The table shows the cell as Excel does: row 4, column C is cell C4. A `-` means 
 - `uploadErrors` lists row/column/message for each failure; `rowIndex` and `columnIndex` are 0-based (cell C4 is `rowIndex` 3, `columnIndex` 2), a negative or null index means no cell, and file-level errors use `0` / `0`
 - `uploadWarnings` lists row/column/message for rows that imported but need attention, such as a reference to a metric that is not imported yet; warnings do not make `isValid` false
 
-Async uploads (inputs, calculations, input values) report both in `errors`; an entry with `"severity": "Warning"` is a warning. A succeeded upload with only warnings exits `0`; any error exits `6`.
+Async uploads (inputs, calculations, input values) report both in `errors`; an entry with `"severity": "Warning"` is a warning. A succeeded upload with only warnings exits `0`; a succeeded upload with errors exits `6`; a `Failed` upload exits `4` (`ServerError`). An input value upload saves nothing when any row has an error, so it ends `Failed` and exits `4`, not `6`.
 
 ---
 
@@ -329,6 +347,141 @@ Downloaded to /path/to/metrics.xlsx (2,458,624 bytes)
 }
 ```
 
+`reporting computed-values download-excel` and `download-document` print the
+same line and JSON object.
+
+---
+
+## Computed Values and Data Availability Output
+
+### `reporting computed-values list`
+
+Table mode prints the tenant, one row per value, and a count line. The columns
+are Org Node, then Row Group, Discipline and Framework when the report needs
+them, Metric, the report's metadata columns, Period and Value. A value is
+rounded to the metric's precision; a cell with no value prints empty.
+
+```text
+Tenant: <tenant>
+
+Org Node | Metric            | Period   | Value
+---------+-------------------+----------+------
+Site A   | Electricity Usage | Jan 2026 | 1250
+Site A   | Water Withdrawal  | Jan 2026 | 310.5
+
+2 value(s) shown from 2 row(s) (total rows: 2, skip: 0, take: 500)
+```
+
+With no data rows it prints `No data found for the specified template and filters.` and exits `0`.
+
+JSON mode returns the full nested response, not the flattened table:
+
+| Field | Description |
+|-------|-------------|
+| `tenant` | Tenant display name |
+| `data` | The report grid: `timePeriodColumns`, `metricColumns`, `columnGroups`, `metadataColumns`, `rows` (each with `timePeriodColumns[]` cells holding `metricValue` or `metricColumns[]`), `totalCount`, `bands`, `orgNodes` and, on a completion template, the progress fields |
+| `pagination` | `offset`, `limit` (the `--skip` and `--take` used) and `total` (`data.totalCount`) |
+| `filters` | The flag values the command was run with |
+| `warnings` | Fixed reminders, such as using `cap data time-periods list` for `--periods` values |
+
+Fields with no value are left out.
+
+### `reporting computed-values audit`
+
+Table mode prints a verdict, the counts, the model state when `--current` or
+`--target-model-version` is given, and a findings table when there are findings.
+Warnings go to stderr.
+
+```text
+Computed-values audit found issues.
+Metrics: requested 2, found 1; data rows 3; non-null values 3
+Model state: target 42, model 42, calculation 42, settled yes
+Warning: Use 'cap data recalculation wait <targetModelVersion> --json' before final verification after seed/model changes.
+Code            | Severity | Message
+----------------+----------+---------------------------------------------------------------------------------
+MISSING_METRICS | error    | One or more requested metrics were not present in the computed-values response.
+```
+
+A passing audit prints `Computed-values audit passed.` and no findings table.
+
+JSON mode writes one object (warnings are inside it, not on stderr):
+
+| Field | Description |
+|-------|-------------|
+| `tenant` | Tenant display name |
+| `passed` | `true` when there are no findings |
+| `strict` | Whether `--strict` was given |
+| `summary` | `requestedMetricCount`, `foundMetricCount`, `dataRowCount`, `nonNullValueCount`, `selectedPeriods` (period names) |
+| `modelState` | Only with `--current` or `--target-model-version`: `targetModelVersion`, `modelVersion`, `calculationVersion`, `isCalculated`, `isPersisted`, `settled`, `stalled`, `recommendedWaitCommand` and related fields |
+| `findings` | `code` (`STALE_MODEL_STATE`, `NO_DATA_ROWS`, `NO_VALUES`, `MISSING_METRICS`), `severity`, `message`, `details` |
+| `missingMetricIds` | Requested metric IDs not in the response |
+| `data` | The same grid as `computed-values list --json` |
+| `metricDetails` | Only with `--include-metric-details` |
+| `filters` | The flag values the command was run with |
+| `warnings` | The reminder to run `cap data recalculation wait` after model changes, plus any model-state warnings |
+
+The audit exits `0`, or `6` when `--strict` is given and there are findings.
+
+### `data availability`
+
+Table mode:
+
+```text
+Tenant: <tenant>
+
+Scope: tenant-wide
+Metrics checked: 42
+Org nodes: 5
+Interval: month
+Contract: data-bearing periods. Use 'cap data time-periods list' as the authoritative source for reporting --periods values.
+
+Date Range: 2025-01-01 to 2025-03-01
+
+Name     | Start      | End        | Type
+---------+------------+------------+------
+Jan 2025 | 2025-01-01 | 2025-01-31 | Month
+Feb 2025 | 2025-02-01 | 2025-02-28 | Month
+Mar 2025 | 2025-03-01 | 2025-03-31 | Month
+
+3 period(s) with data
+```
+
+`Scope` says where the checked metrics came from: `dashboard` with
+`--dashboard-template`, `tenant-wide` without it, or `none` when nothing is in
+scope. With no data, the lines after `Contract` are replaced by
+`No data found for the specified criteria.`
+
+JSON mode:
+
+```json
+{
+  "tenant": "<tenant>",
+  "contract": "data-bearing-periods",
+  "reportingPeriodSourceCommand": "cap data time-periods list --data-interval <type> --json",
+  "warnings": [
+    "Data availability reports periods with data. Reporting --periods values should be selected from data time-periods list."
+  ],
+  "data": {
+    "dataInterval": 2,
+    "earliestDate": "2025-01-01T00:00:00Z",
+    "latestDate": "2025-03-01T00:00:00Z",
+    "availablePeriods": [
+      { "id": "<period-id>", "name": "Jan 2025", "timePeriodType": 2, "startDate": "2025-01-01T00:00:00Z", "endDate": "2025-01-31T23:59:59Z" }
+    ],
+    "scope": { "metricCount": 42, "orgNodeCount": 5, "resolvedFrom": "tenant-wide" },
+    "contract": "data-bearing-periods",
+    "reportingPeriodSourceCommand": "cap data time-periods list --data-interval <type> --json",
+    "warnings": [
+      "Data availability reports periods with data. Reporting --periods values should be selected from data time-periods list."
+    ]
+  }
+}
+```
+
+`dataInterval` and `timePeriodType` are numbers: `0` day, `1` week, `2` month,
+`3` quarter, `4` year. `earliestDate` and `latestDate` are left out when no
+period has data.
+
 ---
 
 ## Widget Data Output
@@ -342,7 +495,8 @@ Widget commands have two output families:
 | `cap reporting widgets pie-chart` | Typed pie-chart DTO | Slice, share and Other validation |
 | `cap reporting widgets xy-chart` | Typed XY-chart render DTO, JSON-first | Browser-aligned series, axis, value, render metadata, and metric metadata validation |
 | `cap reporting widgets table` | Typed Table render DTO | Dashboard grid/table render validation; `titleContent`, `descriptionContent` and `footnoteContent` carry the resolved text and token spans as for Text Block |
-| `cap reporting widgets text-block` | Typed TextBlock render DTO | Resolved text slots, token spans (metric, trend, period, narrative), warnings |
+| `cap reporting widgets gauge` | Typed gauge render DTO | One site's value on a dial: value, range name, distance to the nearest range edge, off-scale flag, scale settings and the range arcs |
+| `cap reporting widgets text-block` | Typed TextBlock render DTO | Resolved text slots, token spans (metric, trend, period, narrative), warnings. Each text slot keeps one warning per token; the top-level `warnings` hold one per missing metric, named by its friendly name (`Lost-time injury rate has no value for the selected period.`), and one unnamed warning for restricted metrics |
 
 Typed widget render contracts keep raw numeric values numeric and expose
 formatted strings only for display fields such as Info Card values, Text Block
@@ -350,16 +504,31 @@ metric tokens, Pie legend/center labels, and Table cell display values. These
 formatted display strings use the shared server formatter with invariant
 thousands grouping and the metric precision; unit symbols are applied according
 to the unit's configured prefix/suffix position.
+A metric token written with its own number format (`[metric-id]#format(M,2)`)
+is formatted with it: its span's `formattedValue` reads "1.53M tCO₂e", its
+`precision` is the precision shown, and its `tokenText` keeps the format as
+written.
 
 Narrative token spans (Info Card, Text Block and Table, `tokenKind: 4`) carry
 `sourceNarrativeId` and return the narrative value's plain text with line
 breaks kept. They have no numeric value. Their `valueState` can also be
-`NotApplicable` (`5`) or `AmbiguousOrgNode` (`6`).
+`NotApplicable` (`5`) or `AmbiguousOrgNode` (`6`). Their `periodName` is the
+period the text was written for: the capture period on a shorter interval, else
+the period read. A `{narrative-id}#period` token is a period span
+(`tokenKind: 2`) with `sourceNarrativeId` and that name as `formattedValue`.
 
 Metric token spans and Info Card items can also be `NotApplicable` (`5`) when
 the metric is excluded at the org unit. The value is "n/a", with no unit, no
 bands and no warning. A metric token is `NotApplicable` only when the metric is
 excluded at every selected org unit.
+
+Reading spans (`#reading`, and an Info Card's `#list`) carry `reading`:
+`displaySeverity`, `word`, `accessibleLabel` and `icon`, the range icon the
+dashboard draws on the chip: the icon of the range the value lands in, or for
+a `#list` the one all its values share; `null` draws the reading's own icon.
+AI Summary insights (`cap reporting dashboards get-insights`) carry
+`severityIcon` beside `severity` the same way: the icon the insight's worst
+values share, else `null`.
 
 ### XY Chart JSON Mode
 
@@ -379,7 +548,7 @@ Top-level fields:
 | `showLegend` | boolean | Widget legend setting |
 | `warnings` | array | Human-readable warnings, including no-data guidance |
 | `noData` | object/null | Structured no-data diagnostic when selected periods return no values |
-| `diagnostics` | array | Structured render diagnostics for automation and audit |
+| `diagnostics` | array | Structured render diagnostics for automation and audit. Author notes such as `XyReferenceLineNoValue` (a reference-line row with no value, so no line is drawn) have severity `info` and are not part of `displayMetadata` or `accessibilityMetadata`: readers never see them |
 | `referenceLines` | array/omitted | Lines and zones across the plot: `valueAxisName`, `value`, `toValue` (a zone), `label` (with the formatted value), `valueText` (the formatted value alone), `color` (hex), `strokeDashArray`, `width`, `source` (`fixed` from the axis, `metric` from a reference-line row), `dataItemIndex`, `showLabel` (false when the label is not drawn on the plot). A metric line over time also carries `showInLegend` and `showInTooltip` (its row's), `precision`, `symbol` and `symbolIsPrefix`, and, when its value changes or a period has none, `values` (one per category, `null` where none: it draws as a step and `value` is its last value) |
 | `valueRows` | array/omitted | Value rows drawn as chips under the categories: `name`, `sourceDataItemId`, `dataItemIndex`, `valueTexts` (one per category, the formatted text such as `+11.5 %`, `null` where none), `colours` and `textColours` (the range's background and text colour per category, tokens or hex; `null` leaves the default), `rangeLabels` (the range in words, as the tooltip shows it), `rangeIcons` (the range's icon) and `showInTooltip`. The range lists are omitted when the row has no ranges; the web and MCP leave the colours off while conditional formatting is off. `cap reporting widgets xy-chart` and `widget-templates preview` print them under `Value rows:`, e.g. `- YoY: Q1 FY 26: +11.5 % (0 % and above), Q2 FY 26: +12.1 % (0 % and above)` |
 | `height` | number/omitted | The plot's exact height in px while the chart is Fixed; omitted otherwise |
@@ -397,8 +566,9 @@ Value axes also carry `minimum`, `maximum`, `logarithmic`, `percentStacked`, `ma
 - `valueTexts`, `targetTexts` and `varianceTexts`: as the chart prints them, e.g. `0.7 % below 95.0 %` or `within target`
 - `readings`: the range reading at the value, 0 none, 1 good, 2 watch, 3 bad
 - `valueStates`: `ok`, `noData` or `notApplicable`
+- `pointFillColours`: the bar's hex colour: the row's own colour, else the chart's Series colour, else its row's slot in the chart's colours (`styleConfiguration.palette`), else charcoal
 
-`showScaleLabels` is true when every row shares a unit and so a scale; the series `symbol` is then that unit. `cap reporting widgets xy-chart` and `widget-templates preview` print a bullet as a table: Metric, Value, Target, Against target and Reading. The author notes `XyBulletNoRanges`, `XyBulletNoGoodRange` and `XyBulletTargetNoValue` name a row that has no target.
+`showScaleLabels` is true when the rows with a value share a unit and their scale ends are within 10× of each other; every row, including `noData` and `notApplicable` rows, then has that one scale and the series `symbol` is its unit. `cap reporting widgets xy-chart` and `widget-templates preview` print a bullet as a table: Metric, Value, Target, Against target and Reading. The author notes `XyBulletNoRanges`, `XyBulletNoGoodRange` and `XyBulletTargetNoValue` name a row that has no target.
 
 Series colours (`strokeColour`, `renderConfig.strokeColour`, `renderConfig.fillColour`) and reference-line `color` are hex. Band colours (`bulletFillColours`), bullet stroke colours and the colours in `styleMetadata` may be colour token names such as `danger` or `success-subtle`, as band colours are on Info Card and Table. A consumer that draws them resolves the token to its colour.
 
@@ -416,6 +586,7 @@ Each `chartSeries[].renderConfig` is the authoritative render contract for that 
 | `isStacked`, `showInLegend`, `showInTooltip`, `showBullets` | Per-series render behavior |
 | `strokeColour`, `fillColour`, `strokeWidth`, `strokeDashArray`, `bulletRadius`, `styleKey` | Per-series style metadata |
 | `singlePeriodCategoryKey`, `singlePeriodCategoryLabel` | Category labels used when each series renders as a single aggregate point |
+| `rowLabel` | The row's name without its site. Sent only when the chart totals its periods and two or more rows split by site share at least one site; every drawn row then carries it. Renderers draw one category per site (`singlePeriodCategoryKey`), one more per row not split by site, and one series per row, named by this label, and every series of a row has one colour |
 | `comparisonRoleKey`, `comparisonRoleLabel`, `comparisonRoleOrder`, `comparisonRoleSource` | Optional model-derived comparison semantics; labels are not used as chart logic |
 | `values` | Values aligned to the rendered categories; can contain `null` gaps |
 | `diagnostics` | Series-specific render diagnostics |
@@ -428,7 +599,7 @@ Minimal shape:
 {
   "title": "Production Trend",
   "categoryAxes": [
-    { "name": "Period", "categoryPropertyName": "Period", "categoryValues": ["Jan 26", "Feb 26"] }
+    { "name": "Period", "categoryPropertyName": "Period", "categoryValues": ["Jan 2026", "Feb 2026"] }
   ],
   "valueAxes": [
     { "name": "Volume", "title": "Tonnes", "dynamicAxis": true }
@@ -571,7 +742,48 @@ Ambient Noise | dB(A) | 61
 1 row(s) shown
 ```
 
-`widgets table` requires `--data-interval` and plural `--org-nodes`. `widgets get-data` uses singular `--org-node` and auto-detects the data interval from the widget template.
+A matrix table prints one row per value of the row attribute, headed `<row attribute> · <period>`, and one column per
+value of the column attribute. With the widget's formatting on, rows and columns with no Watch or Bad value are left
+out, as on the dashboard, and a line names them:
+
+```text
+Not shown, all clear: Site C, Site D · Water, Waste.
+```
+
+When nothing is off target the line reads `Every <row attribute> and <column attribute> is all clear for <period>.`
+With formatting off every value prints and there is no line. Metrics that carry no value of one of the two attributes
+have no cell; the CLI says how many (`2 metric(s) carry no value of one of the matrix's attributes, so have no cell.`).
+`--json` returns every row and column; the `matrix` block holds `rowHeader` and `columnHeader` (the two attribute
+names), `periodName` (the combined periods, such as `Jan 2026 – Mar 2026 · Average`), `allClearRowKeys` and
+`allClearColumnKeys` (what the text output and the dashboard hide with formatting on) and `metricsLeftOut`.
+
+A list table that shows only rows off target (`showOnlyOffTarget`) prints only those rows, then a line naming the first
+five all-clear rows it left out:
+
+```text
+Not shown, all clear: Site B · Site C · Site D · Site E · Site F and 2 more.
+```
+
+When every row is all clear it prints `Every row is all clear for <period>.` instead of the table. With the widget's
+formatting off every row prints, then `Off target needs Conditional Formatting. With it off, every row shows.`
+`--json` carries the `offTarget` block (`applied`, `suspended`, `hiddenCount`, `hiddenNames`, `periodName`).
+
+When the widget marks pending change requests (`showChangeRequests`), each cell carries `changeRequestCount`; it is
+left out when zero.
+
+A table with against target on adds `Target`, `Variance` and `Reading` columns (Good, Watch or Bad; blank on group,
+calculation input and total rows) and a scale line after the table:
+
+```text
+Against target, FY 26. Scale: shared, 0 – 4
+```
+
+`Scale: own per row` when the rows do not share one unit within 10×. `--json` carries the same in `againstTarget`
+(`rows[]` with the target, variance and reading text, `shareScale`, `scaleMin`, `scaleMax`).
+
+`widgets table` takes plural `--org-nodes`; `--data-interval` is optional (a table that fixes its interval reads at its
+own; a following table's interval is only the default). `widgets get-data` uses singular `--org-node`; its
+`--data-interval` works the same way.
 
 ---
 

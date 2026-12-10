@@ -41,7 +41,7 @@ The response now includes full nested structure:
 
 **Example parsing:**
 ```
-Dashboard: ESG Executive (dash-123)
+Dashboard: ESG Executive (<dashboard-id>)
 ├── Environmental Performance (node-001)
 │   ├── Emissions (InfoCard) → wt-emissions-123
 │   ├── Energy Mix (PieChart) → wt-energy-456
@@ -235,9 +235,9 @@ social, and governance performance for executive leadership.
 **Claude:**
 ```bash
 cap templates dashboard-templates list --json
-# Found: ESG Executive Dashboard (dash-123)
+# Found: ESG Executive Dashboard (<dashboard-id>)
 
-cap templates dashboard-templates get dash-123 --json
+cap templates dashboard-templates get <dashboard-id> --json
 # Full nested structure with sections and widgets:
 # - Environmental Performance: Emissions (wt-123), Energy Mix (wt-456), Trend (wt-789)
 # - Social Performance: Safety Score (wt-321), Training (wt-654)
@@ -250,10 +250,10 @@ cap templates widget-templates get-bulk -i wt-123 -i wt-456 -i wt-789 -i wt-321 
 # - Shared metrics between widgets
 
 cap masterdata org-nodes list --json
-# Found root org node: org-root
+# Found root org node: <root-org-node-id>
 
-cap reporting dashboards get-data dash-123 \
-  --org-node org-root \
+cap reporting dashboards get-data <dashboard-id> \
+  --org-node <root-org-node-id> \
   --data-interval quarter \
   --periods "Q1 FY 25, Q2 FY 25, Q3 FY 25, Q4 FY 25" \
   --json

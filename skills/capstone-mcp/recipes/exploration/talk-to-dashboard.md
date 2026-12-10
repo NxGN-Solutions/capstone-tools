@@ -63,9 +63,12 @@ For each data section in the CSV:
 
 ### 4. Get AI insights (optional)
 
+Find the section first: `templates_dashboards_get` lists the dashboard's tree items; use the id of a section that holds a widget of type AI Summary.
+
 ```
 apps_widget_aiSummary({
   dashboardTemplateId: "<dashboard-id>",
+  dashboardTemplateNodeId: "<ai-summary-section-id>",
   orgNodeId: "<root-org-id>",
   startDate: "2024-07-01",
   endDate: "2025-03-31",
@@ -73,7 +76,7 @@ apps_widget_aiSummary({
 })
 ```
 
-Returns AI-generated trend analysis and patterns.
+Returns the section's AI Summary as it shows on the dashboard: findings checked against the figures. `startDate` and `endDate` are required.
 
 ### 5. Synthesize cross-section insights
 
@@ -120,11 +123,11 @@ templates_dashboards_list()
 → Found: ESG Executive Dashboard (dash-abc123)
 
 model_orgNodes_list()
-→ Root org node: Corporate (org-root)
+→ Root org node: Corporate (<root-org-node-id>)
 
 reporting_dashboards_getData({
   dashboardTemplateId: "dash-abc123",
-  orgNodeId: "org-root",
+  orgNodeId: "<root-org-node-id>",
   periodType: "quarter",
   periodCount: 4
 })

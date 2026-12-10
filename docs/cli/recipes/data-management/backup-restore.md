@@ -17,6 +17,11 @@ never by id, so a backup restores into any tenant.
 - [ ] **Tenant**: confirm the active tenant with `cap status --json` and `cap auth whoami --json` before
   downloading, and again before uploading.
 - [ ] **Output folder**: where the `.xlsx` files are written.
+- [ ] **Target build** (another environment only): run `cap version --json` against the source and the target. If
+  `server.commit` differs, the target may not know every setting the source uses, and its upload refuses those rows
+  while it saves the rest. Prefer a target on the same or a newer build; otherwise read every upload's row results
+  and fix the refused rows. For a template you save from a JSON file, `cap templates widget-templates lint --file
+  <file>` against the target shows a refused setting before anything is saved.
 
 ---
 
@@ -100,4 +105,5 @@ Then check a few dashboards with the [Verify Data](../reporting/verify-data.md) 
 
 - Uploads match existing rows by exact name or path, so re-running an upload updates rather than duplicates.
 - Captured data (input values) is downloaded through a capture template; see [Bulk Import Data](./bulk-import.md). Upload it after the templates (step 14), then its files (step 16).
+- To back up every value, use one capture template that covers it all: grouped by site (`dataGrouping` OrgNode), every site, row types Input and Narrative, several periods allowed (`allowMultiTimePeriodSelect: true`). Download it for the full date range once per data interval (month, quarter, year); narratives come out at their own capture interval. One template keeps inputs and narratives in one workbook format that uploads again, so don't build separate exports per type.
 - Seeding a new tenant from prepared workbooks follows the same order; see [Seed Tenant](./seed-tenant.md).

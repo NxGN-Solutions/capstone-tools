@@ -47,6 +47,7 @@ Each recipe includes:
 | [Talk to Your Data](./exploration/talk-to-your-data.md) | Analyze specific metrics over time | ✅ Available |
 | [Talk to Your Dashboard](./exploration/talk-to-your-dashboard.md) | Get insights from dashboard widgets | ✅ Available |
 | [Check Data Completeness](./exploration/check-completeness.md) | Audit data quality and coverage | ✅ Available |
+| [Find Who Changed a Setup Item](./exploration/find-who-changed-setup.md) | Who changed an input, site, template or user, when, how, and from what | ✅ Available |
 
 ### Analysis
 
@@ -65,6 +66,7 @@ Each recipe includes:
 |--------|-------------|--------|
 | [Verify Data](./reporting/verify-data.md) | Confirm widgets, dashboards, and reports return expected data | ✅ Available |
 | [Generate Narrative](./reporting/generate-narrative.md) | AI-written performance summary | ✅ Available |
+| [Review Data Changes](./reporting/review-data-changes.md) | What changed at a site: values, locks and decisions, who and how | ✅ Available |
 
 ### Configuration
 
@@ -73,8 +75,12 @@ Each recipe includes:
 | [Create Metric Wizard](./configuration/create-metric.md) | Guided metric creation | ✅ Available |
 | [Create Calculation](./configuration/create-calculation.md) | Formula-based derived metrics | ✅ Available |
 | [Create Narrative](./configuration/create-narrative.md) | Text disclosure with its roll-up settings, a data feed or an AI summary | ✅ Available |
+| [Build a Framework](./configuration/build-framework.md) | Set up a framework tree and its attribute types, by hand or Excel; move and delete items | ✅ Available |
+| [Build an Org Structure](./configuration/build-org-structure.md) | Attribute types and org nodes: create, rename, move, delete, Excel load | ✅ Available |
 | [Map Metrics to Frameworks](./configuration/map-metrics-to-frameworks.md) | Link, unlink, copy and Excel-map metrics to framework items | ✅ Available |
 | [Set Site Overrides and Exclusions](./configuration/set-site-overrides-and-exclusions.md) | A metric or narrative that differs, or does not apply, at one org node | ✅ Available |
+| [Create an Org Node Template](./configuration/create-org-node-template.md) | Another org structure from attribute filters and groupings: lint, create, check the tree, give groups a total | ✅ Available |
+| [Create a Capture or Report Template](./configuration/create-capture-or-report-template.md) | Build a capture sheet or a report grid: sample, lint, resolve, create, verify | ✅ Available |
 | [Create Widget Template](./configuration/create-widget-template.md) | Create InfoCard, PieChart, XYChart, TextBlock, Table, and Gauge widgets | ✅ Available |
 | [Configure Info Card Styles](./configuration/configure-info-card-styles.md) | Style KPI, comparison, alert, tinted, accent, and full-bleed Info Cards | ✅ Available |
 | [Configure Gauge Styles](./configuration/configure-gauge-styles.md) | One KPI at one site on a dial of its ranges: shape, scale, range colours and room | ✅ Available |
@@ -82,7 +88,10 @@ Each recipe includes:
 | [Export to Excel](./configuration/export-to-excel.md) | Bulk export/import via Excel | ✅ Available |
 | [Set Up Data Source](./configuration/set-up-data-source.md) | Configure external data integrations | ✅ Available |
 | [Manage API Keys](./configuration/manage-api-keys.md) | Create, list, rotate, and delete API keys | ✅ Available |
+| [Manage Users](./configuration/manage-users.md) | Add or update users and their access in bulk from Excel, then check one | ✅ Available |
+| [Create and Configure a Tenant](./configuration/create-tenant.md) | Create a tenant, its calendar, approval levels and who can join; change or delete it | ✅ Available |
 | [Configure a Tenant's AI](./configuration/configure-ai.md) | AI on/off, key source, provider, model, key tests and usage | ✅ Available |
+| [Set Up a Notification Rule](./configuration/set-up-notification-rule.md) | A reminder or alert email: template, rule, lint, recipients, runs and delivery log | ✅ Available |
 
 ### Data Management
 
@@ -90,9 +99,13 @@ Each recipe includes:
 |--------|-------------|--------|
 | [Seed Tenant](./data-management/seed-tenant.md) | Full tenant seeding from approved Excel workbooks | ✅ Available |
 | [Enter Data](./data-management/enter-data.md) | Manual data entry workflow | ✅ Available |
+| [Capture Narrative Text](./data-management/capture-narrative-text.md) | Write, approve or fix narrative text and read its roll-up | ✅ Available |
 | [Bulk Import Data](./data-management/bulk-import.md) | Excel upload workflow | ✅ Available |
 | [Back Up and Restore](./data-management/backup-restore.md) | Excel download/upload backup and restore, in dependency order | ✅ Available |
+| [Raise a Change Request](./data-management/raise-change-request.md) | Propose new values for locked data, submit and follow them | ✅ Available |
 | [Review Approvals](./data-management/review-approvals.md) | Change request approval workflow | ✅ Available |
+| [Bulk Validate Data](./data-management/bulk-validate-data.md) | Approve or reject a template scope in one run | ✅ Available |
+| [Close a Reporting Period](./data-management/close-reporting-period.md) | Lock a period range, check it, and open a gap for a correction | ✅ Available |
 
 ---
 
@@ -113,6 +126,7 @@ Each recipe includes:
 | "Any unusual values in..." | Spot Anomalies |
 | "Are we on track for [target]..." | Target Gap Analysis |
 | "What data is missing for..." | Check Data Completeness |
+| "Who changed [input/template/site]…" | Find Who Changed a Setup Item |
 | "Does this widget have data..." | Verify Data |
 | "Verify the dashboard shows values…" | Verify Data |
 | "Check if my calculation is computing…" | Verify Data |
@@ -121,6 +135,8 @@ Each recipe includes:
 | "What metrics/orgs/frameworks exist..." | Discover Tenant Structure |
 | "I need to create a metric for..." | Create Metric Wizard |
 | "Create a calculation for..." | Create Calculation |
+| "Create a capture sheet / report grid for..." | Create a Capture or Report Template |
+| "Why does my new metric not show in the report?" | Create a Capture or Report Template |
 | "Create a chart/widget for..." | Create Widget Template |
 | "Add an InfoCard/PieChart/XYChart/TextBlock/Table/Gauge..." | Create Widget Template |
 | "Style/customize an Info Card..." | Configure Info Card Styles |
@@ -146,7 +162,7 @@ Each recipe includes:
 | **Track targets** | Target Gap Analysis |
 | **Verify data flows** | Verify Data |
 | **Generate reports** | Generate Narrative, Talk to Your Dashboard |
-| **Create configuration** | Create Metric Wizard, Create Calculation, Create Widget Template, Configure Info Card Styles, Build Dashboard, Set Up Data Source |
+| **Create configuration** | Create Metric Wizard, Create Calculation, Create a Capture or Report Template, Create Widget Template, Configure Info Card Styles, Build Dashboard, Set Up Data Source |
 | **Bulk edit via Excel** | Export to Excel |
 | **Enter/import data** | Enter Data, Bulk Import Data |
 | **Seed a tenant** | Seed Tenant |
@@ -156,7 +172,7 @@ Each recipe includes:
 
 ## All Recipes Available
 
-All 23 recipes are now fully functional. The `reporting` commands shipped 2026-01-28. Dashboard analysis recipes added 2026-01-30. Seed Tenant recipe added 2026-02-07. Configuration recipes (calculations, dashboards, Excel, data sources) added 2026-02-07. Info Card style recipes added 2026-06-23.
+All 38 recipes are now fully functional. The `reporting` commands shipped 2026-01-28. Dashboard analysis recipes added 2026-01-30. Seed Tenant recipe added 2026-02-07. Configuration recipes (calculations, dashboards, Excel, data sources) added 2026-02-07. Info Card style recipes added 2026-06-23.
 
 ---
 
@@ -179,12 +195,18 @@ recipes/
 │   └── target-gap-analysis.md
 ├── reporting/
 │   ├── verify-data.md
-│   └── generate-narrative.md
+│   ├── generate-narrative.md
+│   └── review-data-changes.md
 ├── configuration/
 │   ├── build-dashboard.md
+│   ├── build-framework.md
+│   ├── build-org-structure.md
 │   ├── configure-gauge-styles.md
 │   ├── configure-info-card-styles.md
 │   ├── create-calculation.md
+│   ├── create-tenant.md
+│   ├── create-capture-or-report-template.md
+│   ├── create-org-node-template.md
 │   ├── create-metric.md
 │   ├── create-narrative.md
 │   ├── create-widget-template.md
@@ -195,9 +217,13 @@ recipes/
 └── data-management/
     ├── seed-tenant.md
     ├── enter-data.md
+    ├── capture-narrative-text.md
     ├── bulk-import.md
     ├── backup-restore.md
-    └── review-approvals.md
+    ├── raise-change-request.md
+    ├── review-approvals.md
+    ├── bulk-validate-data.md
+    └── close-reporting-period.md
 ```
 
 ---

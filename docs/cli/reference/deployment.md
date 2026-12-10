@@ -93,6 +93,12 @@ Update checks report the installed version, latest version, channel, release URL
 
 Demo and production can intentionally run different application versions. Use the tooling release for the environment being accessed, not the newest release globally.
 
+To see what a server runs, point the CLI at it and run `cap version --json`: `server.release` is the application release
+and `server.commit` the build. Before copying configuration from one environment to another, compare both sides. When
+the target's commit differs from the source's, lint what you copy against the target first (for example
+`cap templates widget-templates lint --file <file>`): the target refuses settings it does not know yet, and lint shows
+that before anything is saved.
+
 | User Group | Recommended Package |
 |------------|---------------------|
 | Consultants validating stable pre-production data | Latest `demo-v<version>` release |

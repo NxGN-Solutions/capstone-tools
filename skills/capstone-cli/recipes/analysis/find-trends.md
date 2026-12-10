@@ -130,13 +130,13 @@ cap model metrics list --json
 # Found: Total GHG Emissions
 
 cap templates report-templates list --json
-# Found: ESG Report (rpt-123) - includes emissions
+# Found: ESG Report (<report-template-id>) - includes emissions
 
 cap data time-periods list --data-interval month --json
 # Getting last 12 months
 
 cap reporting computed-values list \
-  --template rpt-123 \
+  --template <report-template-id> \
   --data-interval month \
   --periods "Jan 2024,Feb 2024,Mar 2024,Apr 2024,May 2024,Jun 2024,Jul 2024,Aug 2024,Sep 2024,Oct 2024,Nov 2024,Dec 2024" \
   --json

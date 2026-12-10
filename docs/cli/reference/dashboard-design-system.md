@@ -22,9 +22,9 @@ Mechanics (payload shapes, save commands, roundtrips) live in
 and [build-dashboard.md](../recipes/configuration/build-dashboard.md). This
 document defines *what values to put in those payloads*.
 
-> **Accents are opt-in.** Never add an accent (`accentColor`, `accentSide`,
-> `accentWidth`, or an accent underline) to a section, card, text block,
-> widget, header or tab unless the user asks for accents on that kind of
+> **Accents are opt-in.** Never add an accent (`accentColor`, `accentWidth`,
+> or an accent underline; `accentSide` too on widget templates, the only place
+> it exists) to a section, card, text block, widget, header or tab unless the user asks for accents on that kind of
 > element. Leave the accent fields unset by default: the branded header,
 > borders and spacing carry the hierarchy. When the user asks for accents,
 > apply them only to the elements they named, and use the same colour, side
@@ -67,7 +67,10 @@ Check with any WCAG contrast formula before committing.
 
 1. Dashboard header panel (`header.style`)
 2. Accent bars (`panel.accentColor`), only when the user has asked for accents
-3. XY chart series color + inverted tooltip background
+3. XY chart series color + inverted tooltip background, and a chart's own colours
+   (`styleConfiguration.palette` on a pie or XY chart, up to 12 in drawn order): use it
+   for a client palette instead of colouring every row, and leave it out on by-site
+   charts that should keep the site colours
 4. Metric bands use registry tokens only (`danger-subtle`, `warning-subtle`,
    `success-subtle`, or other canonical tokens) — see Layer 5.4
 
@@ -533,7 +536,7 @@ uses (their status colors, their spreadsheet conventions).
   "axisLabel": { "fontSize": 12, "foregroundColor": "text-secondary" },
   "axisTitle": { "fontFamily": "theme", "fontSize": 12, "fontWeight": "Normal", "foregroundColor": "text-muted" },
   "categoryAxis": { "labelDensity": "Compact", "labelRotation": 0, "minLabelGap": 20 },
-  "dataLabel": { "displayMode": "Always", "foregroundColor": "surface" },
+  "dataLabel": { "displayMode": "Always" },
   "series":    { "color": "primary", "opacity": 0.95, "strokeWidth": 2 },
   "tooltip":   { "backgroundColor": "⟨brand-accent⟩", "borderRadius": 6, "fontWeight": "Bold",
                  "foregroundColor": "surface", "padding": 8 },
@@ -554,7 +557,7 @@ identity.
 | Variant | Delta | Rules |
 |---------|-------|-------|
 | `Trend-Line` | `xyChartWidgetTemplateDataItemType: Line` | `timePeriodAggregationMethod: None` at template **and** data-item level (any other value collapses the trend to one point). Actual = brand accent; plan/budget comparator = near-black dashed; forecast = amber dotted |
-| `Breakdown-Column` | (reference above) | `dataLabel Always` only when ≤ ~8 categories; otherwise labels off, tooltip carries values |
+| `Breakdown-Column` | (reference above) | `dataLabel Always` only when ≤ ~8 categories; otherwise labels off, tooltip carries values. A bar's value picks its own ink (contrasting with the bar inside it, with the plot past its end), so leave `dataLabel.foregroundColor` unset; it colours stacked segments, lines and labels with their own `backgroundColor` |
 | `Ranking-Bar` | `Column` type + `invertAxes: true` (horizontal) | For ranked comparisons with long labels; top-N via `partitioningRankMode` + limit |
 
 Keep the sample's `axes` array verbatim and reference its axis id from every
@@ -612,6 +615,35 @@ metric (rank + limit), titled as a watchlist ("Project Risk Watchlist"), with
 the same metric bands. Use it to answer the "which ones?" question
 without shipping the whole population.
 
+Variant `Time-Grid`: "when does it happen, and to what?" (idle hours by day ×
+reason, exceedances by month × parameter, events by week × function). Capstone
+has no heatmap chart; this table is the heatmap. Don't draw it as stacked
+columns with more than 5 series: a rainbow stack fails the palette and
+colour-blind rules.
+
+- Shape: `layout` List, `dataGrouping` None, `showMetricsInColumns: false`,
+  `showTimePeriodsInRows: false`. One row per metric, one column per period,
+  values at the dashboard's site. `showDataIntervalFilter: true` lets the
+  viewer re-bucket the columns (Day, Week, Month).
+- Rows are metrics. An attribute value is a row only when it is its own metric
+  (one input or calculation per reason). The Matrix layout groups by
+  attributes, but it combines the periods into one value, so it has no time
+  axis.
+- Fit: about 10 period columns show at full dashboard width at 1440 px. For a
+  month of days, turn it round: `showMetricsInColumns: true` with
+  `showTimePeriodsInRows: true` (it needs a grouping, for example
+  `dataGrouping` Discipline, which adds one group label). Otherwise show weeks
+  or months.
+- Colour is range colour: each cell paints the range its value falls in (the
+  metric's, the site's, or the row's `dataItems[].bands`). It reads "in budget
+  or not", not "how much". There is no shading scaled to the values shown.
+  A one-hue ladder in `bands` (`info-subtle`, then `info` with `white` text)
+  only works on a widget that fixes its interval (`showDataIntervalFilter:
+  false`): bounds are fixed numbers, so bounds set for days paint every cell
+  at Month.
+- Pair it with ranked bars of the same metrics over the whole window for the
+  "why" (which reason is biggest); the grid answers "when".
+
 Tables answer *exact-value lookup*. If the task is comparison or ranking, use
 a bar chart and keep the exact values in a report template.
 
@@ -641,6 +673,13 @@ a bar chart and keep the exact values in a report template.
 |---------|------------------|
 | `Narrative` | Title uses the period token ("@[period] WIP Close"); body = what happened this period in client language; footnote = source attribution |
 | `Escalation` | States the dashboard's escalation trigger explicitly ("Escalate any project where …") — this puts the decision contract on the dashboard itself. Place it at the top of the drilldown section, before the table it governs |
+
+Figures in text read like the same figure on a card. Give each value token the
+format its card row uses, written last: `[<metric-id>]#format(M,2)` prints
+"1.53M tCO₂e" where the bare token prints "1,532,162.74 tCO₂e", and
+`[<metric-id>]|-1|#format(k,0)` formats the previous period's value. The parts
+are `0`–`6` decimals, `k`/`M`/`B`/`auto`, `%` and `+`; see
+[Create a widget template](../recipes/configuration/create-widget-template.md).
 
 ### 5.6 AI Summary
 

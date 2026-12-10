@@ -1,45 +1,51 @@
 # Recipe: Set Up Data Source
 
-> Configure an external data source for automated data ingestion.
+> Create a data source and point input data feeds at it, so Capstone imports values on a schedule.
 
 ## When to Use
 
 - "Connect to our SQL database for automated data"
 - "Import readings from our plant database"
-- "Create a REST API integration"
+- "Pull figures from Xero or Sage Payroll"
 - "How do I automate data collection?"
 - "Configure a data source for [system name]"
 
 ## Required Context
 
 Before starting, Claude should know:
-- [ ] What type of data source (SQL Server, PostgreSQL, Xero, Sage Payroll, REST)
-- [ ] Connection details (host, port, credentials)
-- [ ] Which metrics will receive data from this source
+- [ ] What system the data comes from (SQL Server, PostgreSQL, Xero, Sage Payroll)
+- [ ] Its connection details (for a database, a connection string; for Sage Payroll, the URL and credentials)
+- [ ] Which inputs will receive data from this source
 
 **If missing:** Claude will ask clarifying questions in Step 1.
+
+Connection details hold credentials. Never print them in chat, logs or files you share; read them from a file or an
+environment variable the user controls.
 
 ---
 
 ## Step-by-Step
 
-### Step 1: Determine Data Source Type
+### Step 1: Determine the Data Source Type
 
-**Purpose:** Understand what kind of integration the user needs.
+**Purpose:** Pick the type. A save sends the type as its number.
 
-**Available types:**
+| Id | Type | Imports data? | Connection details |
+|----|------|---------------|--------------------|
+| 0 | Manual | No: values are captured by people | None |
+| 1 | SQL Server | Yes, every 15 minutes | A SQL Server connection string |
+| 5 | PostgreSQL | Yes, every 20 minutes | A PostgreSQL connection string; with no password, Azure Managed Identity is used |
+| 2 | Xero | Yes, every 2 hours | None from the CLI: the Xero sign-in is made in the web app |
+| 7 | Sage Payroll | Yes, every 2 hours | JSON: `Url`, `Username`, `Password`, `ApiKey` (see Step 3) |
+| 3 | REST | No: can be saved, but no feed runs | — |
+| 4 | MQTT | No: MQTT is a data export target, not an import source | — |
+| 6 | Sage | No: can be saved, but no feed runs | — |
 
-| Type | Best For | Example |
-|------|----------|---------|
-| **SQL** | Scheduled database queries | ERP data, financial systems, HR databases |
-| **REST** | HTTP API integrations | Third-party services, cloud platforms |
-| **Manual Capture** | Human data entry (default) | Form-based data collection |
-
-MQTT is not an import source. Capstone only publishes to MQTT, as a data export target.
+Only SQL Server and PostgreSQL sources can feed narratives (text); every importing type can feed inputs.
 
 **Ask if not provided:**
 - "What system are you connecting to?"
-- "How does it expose data? (database, accounting system, API)"
+- "How does it expose data? (database, accounting system, payroll system)"
 
 ---
 
@@ -47,128 +53,172 @@ MQTT is not an import source. Capstone only publishes to MQTT, as a data export 
 
 **Purpose:** See what's already configured and avoid duplicates.
 
-**Command:**
 ```bash
 cap masterdata data-sources list --json
 ```
 
+Each row has `id`, `name` and `dataSourceTypeName` (for example `Manual`, `SQLServer`, `SagePayroll`). The list
+returns every source; `--search`, `--limit` and `--offset` are not applied yet.
+
 **Present to user:**
 ```
 Existing data sources:
-1. Manual Capture (default — used for human data entry)
-2. Plant Historian (SQL — meter readings)
-3. ERP Database (SQL — financial data)
+1. Manual Capture (Manual — used for human data entry)
+2. Plant Historian (SQLServer — meter readings)
 
 Does your new source overlap with any of these?
 ```
+
+A create whose name matches an existing source updates that source instead of adding a second one, so pick a new
+name for a new source. That update also skips the type checks (narrative feeds, Manual start and stop): to change an
+existing source's type, `save` it with its `id` (see "Update a Data Source").
 
 ---
 
 ### Step 3: Gather Connection Details
 
-**Purpose:** Collect the information needed for the data source configuration.
+**SQL Server and PostgreSQL:** the connection string the import service will use, for a read-only account
+(for example `Server=db.example.com;Database=erp;User Id=reader;Password=…` or
+`Host=db.example.com;Database=erp;Username=reader;Password=…`). The import service must be able to reach the server.
 
-**For SQL:**
-- Connection string (e.g., `Host=db.example.com;Database=erp;Username=reader`)
-- Query or stored procedure
-- Schedule (how often to poll)
+**Sage Payroll:** a JSON block, as a string. The names are case-sensitive:
 
-**For REST:**
-- Base URL (e.g., `https://api.example.com/v1`)
-- Authentication method (API key, OAuth, Basic)
-- Endpoint path and parameters
+```json
+{ "Url": "https://<sage address>/", "Username": "<user>", "Password": "<password>", "ApiKey": "<api key>" }
+```
+
+Optional: `IntegrateOrgStructure` (default `true`, also imports the company, branch, department and employee structure
+as sites, with employee details as site attributes) and `DataDelayDays` (default 6, days after a period ends before it is imported).
+
+**Xero:** nothing. Create the source (Step 4), then ask the user to open it in the web app and choose
+**Authorize Xero**; only master data managers can connect. The CLI cannot make or change a Xero connection, and a save
+from the CLI keeps the stored one.
 
 ---
 
 ### Step 4: Create the Data Source
 
-**Purpose:** Register the data source in Capstone.
+The user puts the connection details in a file they control (here `plant.conn`); `jq --rawfile` reads it, so the
+password never appears in the command or in chat:
 
-**Command:**
 ```bash
-cat <<'EOF' | cap masterdata data-sources create --json
-{
-  "id": "<empty-id>",
-  "name": "Plant Historian",
-  "description": "Daily meter readings from the plant historian database"
-}
-EOF
+jq -n --rawfile conn plant.conn \
+  '{ name: "Plant Historian", description: "Daily meter readings from the plant historian database",
+     dataSourceType: { id: 1 }, connectionDetails: ($conn | rtrimstr("\n")) }' \
+  | cap masterdata data-sources create --json
 ```
 
-> **Note:** The CLI creates the data source entity. Connection details (broker URLs, credentials, queries) are configured through the web UI or Integration Service configuration, not via CLI. The data source record serves as the reference that input metrics link to.
+For Sage Payroll the file holds the JSON block from Step 3; for Manual or Xero leave `connectionDetails` out.
 
 **What to look for:**
-- Success response: `{ "success": true, "id": "<new-id>" }`
-- Record the ID — it's needed when linking metrics to this source
+- Success response: `{ "success": true, "id": "<new-id>" }`. Record the id for Step 5.
+- `dataSourceType` is required and must be one of the ids in Step 1; without it the save is refused with
+  `Data source type is required` (or `Data source type does not exist` for an unknown id).
+- Capstone does not test the connection when it saves. The first import shows whether it works (Step 7).
 
 ---
 
-### Step 5: Link Metrics to the Data Source
+### Step 5: Add a Data Feed to an Input
 
-**Purpose:** Configure input metrics to receive data from this source.
+**Purpose:** Tell an input what to read from the source.
 
-When creating or updating input metrics, set the `inputDataFeeds` array to reference the data source:
+A save sends the input's **whole** `inputDataFeeds` list: a feed left out is removed. Start from the stored input and
+add the feed:
 
 ```bash
-cat <<'EOF' | cap model inputs save --json
-{
-  "id": "<existing-input-metric-id>",
-  "name": "Electricity Consumption",
-  "inputDataFeeds": [
-    {
-      "id": "<empty-id>",
+cap model inputs get <input-id> --json \
+  | jq '.input | .inputDataFeeds += [{
       "name": "Plant Historian Feed",
       "dataSource": { "id": "<data-source-id>" },
-      "dataSourceInstruction": "<SQL query returning OrgNodeId, TimePeriod, Value>",
+      "dataSourceInstruction": "<instruction>",
       "orgNodeOverrides": []
-    }
-  ]
-}
-EOF
+    }]' \
+  | cap model inputs save --json
 ```
 
 **Key fields:**
-- `dataSource.id` — The data source created in Step 4
-- `dataSourceInstruction` — Source-specific configuration (for SQL Server and PostgreSQL, the query)
-- `orgNodeOverrides` — The sites the feed writes; leave it empty for every site
+- `dataSource.id` — the source from Step 4
+- `orgNodeOverrides` — the sites this feed writes, as `[{ "id": "<site-id>" }, …]`; empty means every site. It
+  narrows where the feed writes; it does not give a site its own instruction.
+- `dataSourceInstruction` — what to read. Its shape depends on the source type:
 
-A SQL Server or PostgreSQL source can also feed narrative text: set
-`narrativeDataFeeds` on the narrative with `cap model narratives save`. The query
-returns `OrgNodeId`, `TimePeriod` and `Text`, one row per site and period, and a
-narrative can have only one feed per data source (see the narrative definition
-payload in the model building reference, and the
-[Create Narrative recipe](create-narrative.md) for the steps).
+**SQL Server and PostgreSQL:** a query that returns `OrgNodeId`, `TimePeriod` and `Value`, one row per site and period.
+Capstone puts a set of rows named `context` in front of the query, one per site and period being imported, with
+`OrgNodeId`, `OrgNodeName`, `OrgNodePath`, `TimePeriod`, `StartInclusive` and `EndExclusive`. Join to it:
+
+```sql
+SELECT c.OrgNodeId, c.TimePeriod, u.kWhConsumed AS Value
+FROM context c
+INNER JOIN UtilityReadings u
+    ON u.SiteCode = c.OrgNodeName
+    AND u.ReadingDate >= c.StartInclusive
+    AND u.ReadingDate < c.EndExclusive
+```
+
+**Xero:** a JSON instruction. `SourceType` is `Report`, `Invoices` or `InvoiceLines`; for `Report`, `ReportId` is one
+of `BalanceSheet`, `BankSummary`, `BudgetSummary`, `ExecutiveSummary`, `ProfitAndLoss`, `TrialBalance`, and
+`FieldName` is the report row label exactly as Xero shows it. For `Invoices`, `FieldName` is the contact name.
+
+```json
+{ "SourceType": "Report", "ReportId": "ProfitAndLoss", "FieldName": "Total Income" }
+```
+
+A report value goes to every site in `orgNodeOverrides`, or to the top-level sites when it is empty.
+
+**Sage Payroll:** a JSON instruction with `SourceType` `GenericGet`, the Sage `ReportId`, the `FieldName` to read,
+`Method` `Sum` (default), `Count` or `Exists`, and optional `Filters` (`[{ "FilterField": "…", "FilterValue": "…" }]`) with
+`FilterMethod` `OR` (default) or `AND`. `FieldName` must hold a number, also for `Count` and `Exists`; a feed whose
+field is not numeric imports nothing. Each row goes to the site named after its employee.
+
+```json
+{ "SourceType": "GenericGet", "ReportId": "EMPEQUITYINFO", "FieldName": "<numeric field>", "Method": "Count" }
+```
+
+A SQL Server or PostgreSQL source can also feed narrative text: set `narrativeDataFeeds` on the narrative with
+`cap model narratives save`. The query returns `OrgNodeId`, `TimePeriod` and `Text`, and a narrative can have only one
+feed per data source (see the [Create Narrative recipe](create-narrative.md)).
 
 ---
 
 ### Step 6: Verify Configuration
 
-**Purpose:** Confirm the data source and metric linkage.
-
-**Commands:**
 ```bash
-# Verify data source exists
+# The data source (shows its connection details: do not echo them to the user)
 cap masterdata data-sources get <data-source-id> --json
 
-# Verify metric is linked
-cap model inputs get <metric-id> --json
-# Check inputDataFeeds array includes the new source
+# The input lists the new feed, and its other feeds are still there
+cap model inputs get <input-id> --json
 ```
+
+Values arrive at the next scheduled run for the source type (Step 1). Check them with
+`cap data input-values list --template <id> --data-interval <interval> --periods "<period>" --json`. No values after
+the run usually means the connection details, the network path or the instruction is wrong.
 
 **Present confirmation:**
 ```
 Data source configured!
 
-Data Source: Plant Historian (<id>)
-Linked Metrics:
+Data Source: Plant Historian (SQL Server)
+Feeds:
 - Electricity Consumption → kWh readings query
-- Gas Consumption → gas readings query
 
-Next steps:
-- Configure the Integration Service with connection credentials
-- Test the data flow by checking input values after data arrives
-- Monitor: cap data input-values list --template <id> --periods "today" --json
+Values arrive within 15 minutes.
 ```
+
+---
+
+### Step 7: Check the First Import Ran
+
+The first poll runs on the source's import interval (Step 1), so wait that long before checking.
+
+```bash
+cap data integration status                                   # the source's state: Ok, Failed, Overdue or NotRunYet
+cap data integration log --failed --source "Plant Historian"  # why a run failed, newest attempt first
+```
+
+- `NotRunYet` means the first poll has not run; `Overdue` means the source has not run for twice its interval.
+- A `Failed` state names the source only; `log --failed` shows the message the import service reported. The log needs
+  System view.
 
 ---
 
@@ -176,92 +226,105 @@ Next steps:
 
 **User:** "I want to connect our ERP database to pull monthly financial data"
 
-**Claude:** I'll help you set up a SQL data source. Let me first check what exists.
+**Claude:** I'll set up a SQL Server data source. Let me first check what exists.
 
 ```bash
 cap masterdata data-sources list --json
 ```
 
-No existing SQL sources found. I'll create one.
+No SQL Server source yet. Please put the read-only connection string in `erp.conn`; I'll read it from there so it
+does not appear in our chat.
 
-**Claude:** What's the purpose of this connection?
-
-**User:** "Pull revenue and cost data monthly from our Enterprise data warehouse"
-
-**Claude:**
 ```bash
-cat <<'EOF' | cap masterdata data-sources create --json
-{
-  "id": "<empty-id>",
-  "name": "Enterprise data warehouse - Financial Data",
-  "description": "Monthly revenue and cost data from Enterprise data warehouse"
-}
-EOF
+jq -n --rawfile conn erp.conn \
+  '{ name: "ERP - Financial Data", description: "Monthly revenue and cost data",
+     dataSourceType: { id: 1 }, connectionDetails: ($conn | rtrimstr("\n")) }' \
+  | cap masterdata data-sources create --json
 ```
 
-Data source created! ID: `<id>`
-
-Now you'll need to:
-1. **Configure connection details** in the Integration Service (database host, credentials, query schedule) — this is done via the web UI or service configuration
-2. **Link your metrics** to this data source by updating their `inputDataFeeds`
-
-Would you like me to link specific metrics to this source?
+Data source created. Which inputs should read from it, and from which tables?
 
 ---
 
 ## Variations
 
-### Multiple Data Sources per Metric
+### Update a Data Source
 
-A metric can receive data from multiple sources (e.g., automated + manual override):
+A save replaces the name, description, type and connection details, so send all of them. `get --json` prints the
+source as `save` takes it, so edit its output. This changes the description and keeps everything else:
+
+```bash
+cap masterdata data-sources get <id> --json \
+  | jq '.description = "<new description>"' \
+  | cap masterdata data-sources save --json
+```
+
+To change the type, set `dataSourceType` to `{ "id": <n> }` with the new id from Step 1.
+
+Changing a source from Manual to an importing type starts its feeds at the next run; changing it to Manual stops them.
+A source that feeds narratives can only be SQL Server or PostgreSQL.
+
+### Several Feeds on One Input
+
+An input can have several feeds, for example an automated feed and a Manual Capture feed for corrections:
 
 ```json
 "inputDataFeeds": [
   {
     "name": "Automated Feed",
     "dataSource": { "id": "<sql-source-id>" },
-    "dataSourceInstruction": "<SQL query>"
+    "dataSourceInstruction": "<SQL query>",
+    "orgNodeOverrides": []
   },
   {
-    "name": "Manual Override",
+    "name": "Manual Capture",
     "dataSource": { "id": "<manual-capture-id>" },
-    "dataSourceInstruction": ""
+    "dataSourceInstruction": "",
+    "orgNodeOverrides": []
   }
 ]
 ```
 
+Keep each feed's stored `id` when you edit an existing list.
+
+### Feed Only Some Sites
+
+List the sites the feed writes. Every listed site gets the same instruction:
+
+```json
+"orgNodeOverrides": [ { "id": "<site-a-id>" }, { "id": "<site-b-id>" } ]
+```
+
+For a different query per site, add one feed per site.
+
+### Delete a Data Source
+
+```bash
+cap masterdata data-sources delete <id> --json
+```
+
+The delete is refused while any input or narrative has a feed on the source; the error lists them. Remove those feeds
+first (Step 5 round trip, without the feed), then delete.
+
 ### Bulk Setup via Excel
 
-For configuring many data sources at once:
 ```bash
 # Export current data sources to get the format
 cap masterdata data-sources download-excel -o data-sources.xlsx
 
-# Add new rows in Excel, then import
+# Add rows (Name, Description, Data Source Type, Connection Details), then import. Write the type as the download
+# does (SQLServer, PostgreSQL, SagePayroll, ...). An upload that changes a type does not start or stop feeds.
 cap masterdata data-sources upload-excel data-sources.xlsx --json
 ```
 
-### Org Node Overrides
-
-Different locations can have different source instructions:
-
-```json
-"orgNodeOverrides": [
-  {
-    "orgNode": { "id": "<site-a-id>" },
-    "dataSourceInstruction": "<SQL query for site A>"
-  },
-  {
-    "orgNode": { "id": "<site-b-id>" },
-    "dataSourceInstruction": "<SQL query for site B>"
-  }
-]
-```
+The workbook holds connection details: store and share it as you would the credentials. An upload never changes a Xero
+connection.
 
 ---
 
 ## Related Recipes
 
-- [Create Metric Wizard](./create-metric.md) — Create metrics that use the data source ✅
+- [Create Metric Wizard](./create-metric.md) — Create inputs that read from the data source ✅
+- [Create Narrative](./create-narrative.md) — Narratives fed from a database ✅
 - [Export to Excel](./export-to-excel.md) — Bulk manage data sources via Excel ✅
 - [Discover Tenant Structure](../exploration/discover-tenant-structure.md) — See existing configuration ✅

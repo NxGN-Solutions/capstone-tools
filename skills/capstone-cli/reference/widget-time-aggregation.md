@@ -36,7 +36,15 @@ Set it at the widget level as the default:
 "timePeriodAggregationMethod": { "id": 1, "name": "Sum" }
 ```
 
-Set it on a data item to override the widget default for that metric:
+A data item's own method is accepted, but Save folds it into the widget, as the web editor sets one method for the whole widget (each change is reported as a lint note):
+
+- InfoCard: picked rows whose methods (theirs, else the card's) differ get the most common one as the card's, with none on the rows (`SettingRetiredMapped`).
+- Pie/Donut: slices' own methods become the pie's (the most common one when they differ), with none on the slices.
+- XY chart: a series' own method is cleared (`XySeriesPeriodTotalCleared`); every series uses the chart's.
+- Table: cleared (`SettingRetiredCleared`); tables don't combine periods. A matrix or Against target table keeps the table's and the rows' methods.
+- Gauge: its one row keeps its own method; the widget's is the fallback.
+
+A data item method, as sent (kept only on a gauge, or on card rows that all agree):
 
 ```json
 {
@@ -53,7 +61,7 @@ Set it on a data item to override the widget default for that metric:
 | Pie/Donut | Sum for additive slices; Average only for rate-like slices |
 | XY time series | None |
 | XY aggregated summary | Sum, Average, or Last Value by metric role |
-| Table | Not used: each cell is the stored value for its period. Only order and limit combine periods (`valueSelector.aggregationMethod`) |
+| Table | Not used: each cell is the stored value for its period. Order and limit rank on each site's stored value for the latest period picked; they never combine periods |
 
 ## Common Mistakes
 
@@ -61,7 +69,7 @@ Set it on a data item to override the widget default for that metric:
 - A Pie/Donut needs a widget aggregation method, or one on every data item (a Dynamic pie needs the widget method). Without one, `lint`, `create` and `save` report `TimePeriodAggregationRequired`; a pie already saved without one gets a warning instead.
 - Do not sum rates or percentages. Use Average unless the metric has a stronger domain-specific rule.
 - Do not use None for single-value summaries that span multiple periods. It is only correct when periods must remain separate or the value field targets exactly one period.
-- Keep widget-level and data-item-level methods aligned unless the widget intentionally mixes metric roles.
+- Don't rely on data-item methods to mix metric roles in one widget: Save folds them into one widget method (only a gauge, and a matrix or Against target table, keep the rows'). Put metrics that need different methods in separate widgets.
 
 ## Related Commands
 

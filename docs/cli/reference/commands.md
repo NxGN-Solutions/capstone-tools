@@ -95,7 +95,7 @@ cap concepts --json                # Compact Capstone domain ontology
 cap workflows list --json          # Workflow index for common agent tasks
 cap workflows show inspect-model --json
 cap meta lookups list --json       # Cross-domain lookup metadata
-cap version --json                 # CLI/runtime/install context
+cap version --json                 # CLI/runtime/install context, plus the server's release and commit
 cap update check --json            # Explicit update availability check; no install is performed
 ```
 
@@ -119,12 +119,14 @@ map when checking whether a command family exists.
 | `data` | `availability` |
 | `data bulk-validation` | `preview`, `validate` |
 | `data change-requests` | `create`, `delete`, `get`, `list`, `save`, `validate` |
+| `data changes` | `list` |
 | `data data-lock` | `lock`, `unlock` |
 | `data input-values` | `create`, `download-excel`, `get`, `history`, `list`, `save`, `upload-excel`, `upload-status`, `validate` |
 | `data input-values attachments` | `download`, `upload` |
+| `data integration` | `log`, `status` |
 | `data lookups` | `get` |
 | `data my-work` | `list` |
-| `data narrative-values` | `get`, `get-by-context`, `get-by-metric-context`, `history`, `list`, `save`, `submit`, `validate` |
+| `data narrative-values` | `get`, `get-by-context`, `get-by-metric-context`, `history`, `list`, `save`, `submit`, `use-ai-version`, `validate` |
 | `data recalculation` | `status`, `wait` |
 | `data narrative-aggregation` | `status`, `wait`, `log` |
 | `data time-periods` | `diagnose`, `list` |
@@ -138,12 +140,12 @@ map when checking whether a command family exists.
 | `masterdata units` | `create`, `delete`, `download-excel`, `get`, `list`, `save`, `upload-excel` |
 | `meta lookups` | `get`, `list` |
 | `model calculation-overrides` | `copy`, `download-excel`, `get`, `list`, `save`, `upload-excel` |
-| `model calculations` | `create`, `delete`, `download-excel`, `get`, `get-bulk`, `impact`, `lint`, `list`, `save`, `upload-excel`, `upload-status` |
+| `model calculations` | `create`, `delete`, `download-excel`, `get`, `get-bulk`, `impact`, `lint`, `list`, `sample`, `save`, `upload-excel`, `upload-status` |
 | `model disciplines` | `list` |
 | `model formula-validation` | `validate` |
 | `model frameworks` | `list` |
 | `model input-overrides` | `copy`, `download-excel`, `get`, `list`, `save`, `upload-excel` |
-| `model inputs` | `create`, `delete`, `download-excel`, `get`, `get-bulk`, `impact`, `lint`, `list`, `save`, `upload-excel`, `upload-status` |
+| `model inputs` | `create`, `delete`, `download-excel`, `get`, `get-bulk`, `impact`, `lint`, `list`, `sample`, `save`, `upload-excel`, `upload-status` |
 | `model lookups` | `get`, `list` |
 | `model metric-attribute-types` | `create`, `delete`, `download-excel`, `get`, `list`, `save`, `upload-excel` |
 | `model metric-framework-nodes` | `copy`, `download-excel`, `list`, `save`, `upload-excel` |
@@ -165,7 +167,7 @@ map when checking whether a command family exists.
 | `root` | `concepts`, `schema`, `status`, `version` |
 | `security users` | `download-excel`, `get`, `upload-excel` |
 | `system configuration-history` | `list` |
-| `system tenants` | `ai-config get`, `ai-config models`, `ai-config remove-key`, `ai-config set`, `ai-config test`, `ai-config usage`, `bootstrap-local`, `create`, `delete`, `delete-status`, `delete-watch`, `fiscal-config update`, `get`, `list`, `sample`, `save`, `schema`, `teardown` |
+| `system tenants` | `ai-config get`, `ai-config models`, `ai-config remove-key`, `ai-config set`, `ai-config test`, `ai-config usage`, `bootstrap-local`, `create`, `delete`, `fiscal-config update`, `get`, `list`, `sample`, `save`, `schema` |
 | `templates capture-templates` | `create`, `delete`, `download-excel`, `get`, `lint`, `list`, `resolve-content`, `sample`, `save`, `schema`, `upload-excel` |
 | `templates dashboard-templates` | `audit`, `create`, `delete`, `download-excel`, `get`, `lint`, `list`, `rename`, `sample`, `save`, `schema`, `upload-excel` |
 | `templates lookups` | `get` |
@@ -192,8 +194,8 @@ cap <domain> <entity> list [--json]
 | Entity | Command | Notes |
 |--------|---------|-------|
 | Metrics (all) | `cap model metrics list [--type input\|calculation] [--discipline-nodes <id>] [--search "<name>"]` | Includes inputs + calculations; output includes `friendlyName`; use `--rich` for formulas and aggregation metadata. `--type` (`-t`) takes `input`, `calculation` (or `calc`) or `all`; any other value also lists every metric. The CLI fetches every matching metric, keeps only the editable metric rows, then filters and pages in the CLI: `--search` (`-s`) keeps names containing the text (any case), `--limit` (`-l`, default 50) and `--offset` (`-o`) page the result, and `pagination.total` counts every match. `--fields` (`-f`) keeps only the named fields in `--json` output, e.g. `--fields id,name,metricType` |
-| Inputs | `cap model inputs list` | Input metrics only; output includes `friendlyName` |
-| Calculations | `cap model calculations list` | Calculated metrics only; output includes `friendlyName` |
+| Inputs | `cap model inputs list` | Input metrics only; output includes `friendlyName`; JSON rows carry `discipline` (leaf name) and `disciplinePath` (full path) |
+| Calculations | `cap model calculations list` | Calculated metrics only; output includes `friendlyName`; JSON rows carry `discipline` (leaf name) and `disciplinePath` (full path) |
 | Narrative Definitions | `cap model narratives list` | Text narrative definitions |
 | Narrative Attribute Types | `cap model narrative-attribute-types list` | Custom narrative attributes |
 | Narrative Overrides | `cap model narrative-overrides list` | Org-node narrative customizations |
@@ -202,10 +204,10 @@ cap <domain> <entity> list [--json]
 | Metric Attribute Types | `cap model metric-attribute-types list` | Custom metric attributes |
 | Metric Framework Nodes | `cap model metric-framework-nodes list [--framework-nodes <id>] [--search "<name>"] [--linked-only]` | One page of metrics with `isSelected` = linked to the framework node(s), or to any framework node when none is given; `--search` matches names on the server; `--metric-type` (`-t`) takes `0` (Input) or `1` (Calculation); `--discipline-nodes` narrows to disciplines; `--limit` (`-l`, default 100) and `--offset` (`-o`) pick the page; `--linked-only` lists only the linked metrics; the footer and `pagination.total` give the real total, and JSON `counts` gives both totals (`all`, `linked`); rows carry `disciplineName` and `disciplinePath` |
 | Model Org Nodes | `cap model org-nodes list` | Model exploration alias for org structure |
-| Model Disciplines | `cap model disciplines list` | Model exploration alias for discipline tree |
+| Model Disciplines | `cap model disciplines list` | Model exploration alias for discipline tree; lists only disciplines you hold a View or Edit grant on (plus the ones below them), or all with All Data (View) or All Data (Edit) |
 | Model Frameworks | `cap model frameworks list` | Model exploration alias for framework tree |
 | Org Nodes | `cap masterdata org-nodes list` | Hierarchical tree |
-| Disciplines | `cap masterdata disciplines list` | Metric categories (tree) |
+| Disciplines | `cap masterdata disciplines list` | Metric categories (tree); lists only disciplines you hold a View or Edit grant on (plus the ones below them), or all with All Data (View) or All Data (Edit). See [Creating And Deleting Disciplines](#creating-and-deleting-disciplines) |
 | Frameworks | `cap masterdata frameworks list` | Reporting standards (tree) |
 | Units | `cap masterdata units list` | Units of measure |
 | Data Sources | `cap masterdata data-sources list` | External integrations |
@@ -217,11 +219,11 @@ cap <domain> <entity> list [--json]
 | Widget Templates | `cap templates widget-templates list` | Dashboard widget configs |
 | Dashboard Templates | `cap templates dashboard-templates list` | Dashboard layouts |
 | Org Node Templates | `cap templates org-node-templates list` | Alternate org views |
-| Input Values | `cap data input-values list --template <id> --data-interval week --periods "..."` | Requires template + data-interval + periods |
-| Narrative Values | `cap data narrative-values list --capture-interval quarter --periods "..."` | Text capture/validation rows |
+| Input Values | `cap data input-values list --template <id> --data-interval week --periods "..."` | Requires template + data-interval; `--periods` or `--date-from`/`--date-to` narrow it |
+| Narrative Values | `cap data narrative-values list --capture-interval quarter --periods "..." [--org-nodes <ids>] [--discipline-nodes <ids>] [--framework-nodes <ids>]` | Text capture/validation rows; the filters take comma-separated ids |
 | Change Requests | `cap data change-requests list --search "<metric, person or CR number>"` | Governed input and narrative edit requests; `--view waiting-on-me --counts` for what waits for you |
 | My Work | `cap data my-work list` | Sheets waiting for you in the capture, validation and approval galleries |
-| Data Locks | `cap data data-lock lock --data-interval quarter --periods "Q1 FY 25" --org-nodes <id> --discipline-nodes <id>` | Lock/unlock scoped data periods |
+| Data Locks | `cap data data-lock lock --data-interval quarter --periods "Q1 FY 25" --org-nodes <id> --discipline-nodes <id> --description "Q1 close"` | Lock/unlock scoped data periods |
 
 > Template `list` commands return every template by default (up to 1000); `--limit` and `--offset` page on the server, and `--search` (widget and dashboard templates) filters names on the server. `--name` keeps only the exact name, ignoring case.
 
@@ -233,9 +235,9 @@ cap <domain> <entity> get <id> [--json]
 
 `cap masterdata org-nodes get <id> --json` returns selected attribute values by default. Add `--include-values` only when you need the full available value lists for each attribute type.
 
-Attribute type JSON keeps the stable name-only `values` field and adds
-`valueDetails` when IDs are available. Use `valueDetails[].id` for
-org-node-template attribute filters:
+Attribute type `get --json` prints `values` as `{ "id", "name" }` objects, the shape `save` takes, so the output can
+be edited and saved back. `list --json` prints `values` as one comma-separated text and the objects in
+`valueDetails`. Use the value ids for org-node-template attribute filters:
 
 ```bash
 cap masterdata org-node-attribute-types get <attribute-type-id> --json
@@ -246,6 +248,29 @@ The five attribute type `list` commands (org node, discipline, framework, metric
 server: `--search` (`-s`) keeps the types whose name contains the text, `--limit` (`-l`, 1–1000, default 100) and
 `--offset` (`-o`) pick the page, and the footer and `pagination.total` count every match. `--search` matches names
 only; to find a type by one of its values, list without `--search` and read `values`.
+
+### Listing Tree Nodes
+
+The server sends the whole tree you may see, and the CLI narrows it. That applies to `masterdata org-nodes list`,
+`masterdata disciplines list`, `masterdata frameworks list` and the `model org-nodes|disciplines|frameworks list`
+aliases.
+
+```bash
+cap masterdata org-nodes list --json                          # every org node you may see
+cap masterdata org-nodes list --parent <region-id> --json      # that node and everything under it
+cap masterdata frameworks list --search "GRI 303" --json       # name, description or path contains the text
+cap masterdata disciplines list --limit 50 --offset 50 --json  # second page of 50
+```
+
+- `--parent` (`-p`) keeps the node itself and its whole branch. An id that is not in the tree fails with `NOT_FOUND`.
+- `--search` (`-s`) is case-insensitive and matches the name, the description or the path. A region's name therefore
+  also finds the nodes under it.
+- With no `--limit`, every match is returned. `--limit` (`-l`, 1–1000) and `--offset` (`-o`) page the matches.
+  `pagination.total` and the footer always count every match.
+- `masterdata org-nodes list --template <org-node-template-id>` lists the nodes an org node template projects.
+  `--search` and paging work the same way; `--parent` is not supported with `--template`.
+
+Row shape: [Output Formats](./output-formats.md#tree-list-output-hierarchical-entities).
 
 ```bash
 cap model metric-attribute-types list --search param --limit 20 --offset 20 --json
@@ -404,8 +429,7 @@ upsert identity. Agents can inspect the `upsertIdentity` section from
 `download-excel` / `upload-excel`. Create or update a single item with
 `create --file` or `save --file`.
 
-Masterdata and model commands take the workbook path positionally; template
-commands take it with `-f`:
+Every upload takes the workbook as a bare path (`-f` and `--file` work too):
 
 ```bash
 cap masterdata units upload-excel units.xlsx --json
@@ -414,8 +438,8 @@ cap masterdata disciplines upload-excel disciplines.xlsx --json
 cap masterdata frameworks upload-excel frameworks.xlsx --json
 cap model inputs upload-excel inputs.xlsx --json
 cap model calculations upload-excel calculations.xlsx --json
-cap templates widget-templates upload-excel -f widget-templates.xlsx --json
-cap templates dashboard-templates upload-excel -f dashboard-templates.xlsx --json
+cap templates widget-templates upload-excel widget-templates.xlsx --json
+cap templates dashboard-templates upload-excel dashboard-templates.xlsx --json
 ```
 
 ### Moving Tree Nodes
@@ -433,7 +457,54 @@ cap masterdata frameworks move --ids <id> --parent <new-parent-id>
 Give exactly one of `--parent` and `--top-level`. A refused move exits non-zero with the reason, for example
 `HTTP 422 A tree node cannot be moved under itself or one of its descendants.` or a 409 when the new parent already
 has a node with that name. Moving a site recalculates totals and narrative roll-ups for the whole workspace, and
-access granted on a site follows the sites moved under it.
+access granted on a site follows the sites moved under it. Moving a discipline works the same way for access: a grant
+on the new parent now covers the moved disciplines, and a grant on the old parent no longer does.
+
+### Creating And Deleting Disciplines
+
+Every input, calculation and narrative needs a discipline, so build the discipline tree before the metrics. Create one
+discipline per call; `path` is the parent's path and the name joined with `->`:
+
+```bash
+cat > water.json <<'EOF'
+{
+  "name": "Water",
+  "description": "Water withdrawal, use and discharge",
+  "parent": { "id": "<environmental-discipline-id>" },
+  "path": "Environmental->Water"
+}
+EOF
+cap masterdata disciplines create --file water.json --json
+```
+
+Leave out `parent` for a top-level discipline (`"path": "Water"`). To change a discipline, edit its `get --json`
+output and pass it to `save`: it prints every field `save` takes, `parent` as `{ "id", "name" }` included. Optional fields are `icon`, `backgroundColor` (a
+palette colour or a hex such as `#6172F3`) and `attributeValues` (see below). Names must be unique under their parent.
+
+- **Names can't contain `<`, `>`, `;`, tabs or line breaks.** This holds for every name in Capstone. Workbooks use
+  `;` to separate values in one cell, and `->` (refused through its `>`) joins names into a path. `create`, `save` and
+  `upload-excel` refuse such a name with "Name can't contain <, >, ;, tabs or line breaks." Write "and" or a comma instead of `;`;
+  `|` is allowed. `move` does not check names.
+
+- **A body without an `id` whose `path` already exists updates that discipline**, it does not add a second one. The
+  same goes for Excel uploads, which match rows on Path: a changed path adds a new discipline and keeps the old one,
+  and an upload never deletes. Rename or move with `save` and `move` instead.
+- **Delete** (`cap masterdata disciplines delete <id>`, needs Master Data Delete) removes the discipline and every
+  discipline under it. While anything in that branch is still used, the API answers `409`, nothing is deleted, and the
+  CLI prints every use under `uses:`: inputs, calculations, narratives, widget, dashboard, capture or report
+  templates (including templates filed under it) and notification rules. Move or delete those first.
+- **Deleting a discipline removes every user's and API key's data grants on it.** Check who still needs access before
+  you delete.
+- The list commands do not filter on the server yet: run `list --json` and filter the rows yourself.
+
+### Deleting A Framework Item
+
+`cap masterdata frameworks delete <id>` deletes the framework item and every item under it. It is refused while
+anything uses an item in that branch: a linked input, calculation or narrative, a capture or report template that
+lists it or picks it as its default, or a widget template that filters on it. Nothing is deleted or unlinked; the API
+answers `409`, and the CLI prints every use under `uses:` (the item, the kind of record, and that record's name).
+Remove those uses, then delete again. The command takes one id; an id that does not exist still reports success, as if
+it had been deleted. See the [Build a Framework recipe](../recipes/configuration/build-framework.md).
 
 ### Clearing A Tree-Node Attribute
 
@@ -477,10 +548,29 @@ the download commands and the upload order.
 
 ```bash
 cap data time-periods list --data-interval <type> [--json]
-cap data time-periods diagnose <yyyy-MM-dd> --data-interval <type> [--strict-selectable-periods] [--json]
-cap data availability --data-interval month [--org-nodes "<id>"] [--json]
+cap data time-periods diagnose <yyyy-MM-dd> --data-interval <type> [--org-nodes "<id>[,<id>]"] [--dashboard-template <id>] [--strict-selectable-periods] [--json]
+cap data availability [--data-interval <type>] [--org-nodes "<id>[,<id>]"] [--json]
 cap data availability --data-interval month --dashboard-template <id> [--org-node-template <id|physical>] [--org-nodes "<id>"] [--json]
 ```
+
+`data availability` finds the earliest and latest date with data and lists every period of the interval between
+them. Its flags:
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--data-interval <type>` | `day`, `week`, `month`, `quarter` or `year` | `month` |
+| `--org-nodes "<ids>"` | Comma-separated org node IDs to check | No org node filter |
+| `--dashboard-template <id>` | Check only the metrics of this dashboard template | Every metric |
+| `--org-node-template <id\|physical>` | Org structure, for a dashboard that lets viewers switch it; omit it for the dashboard's default | Dashboard default |
+| `--json` | JSON output | No |
+
+Text output prints the tenant, the scope the metrics were resolved from, the
+number of metrics and org nodes checked, the interval, the date range, and a
+table of the periods from the first to the last (Name, Start, End, Type). A period between them
+is listed even when it holds no data. With no data it prints `No data found for the specified criteria.`
+Take the `--periods` values for reporting commands from `time-periods list`.
+See [Output Formats](./output-formats.md#computed-values-and-data-availability-output)
+for the text and JSON shapes.
 
 | Type | Command |
 |------|---------|
@@ -496,8 +586,10 @@ cap data availability --data-interval month --dashboard-template <id> [--org-nod
 Use `time-periods diagnose --json` for machine-readable range diagnostics:
 `reportingSelectable`, `selectableRange`, `selectablePeriod`,
 `nearestSelectablePeriods`, `mismatchReason`, and `seedValidity`. When a date is
-outside the selectable range, extend the tenant's configured reporting period
-range before using that `startDate` in strict seed loads.
+outside the selectable range, widen the tenant's range before using that
+`startDate` in strict seed loads: periods run from the tenant's First Year to the
+fiscal year that ends next calendar year, or to its Last Year if later, so lower
+First Year or raise Last Year (`cap system tenants save`).
 
 ### Lookup Enums
 
@@ -511,7 +603,7 @@ cap <domain> lookups get <name> [--json]
 |--------|-------------------|
 | `model` | `metric-types`, `time-period-types`, `time-period-aggregation-methods`, `org-structure-aggregation-methods`, `calculation-phases` |
 | `templates` | `widget-sizes`, `widget-types`, `data-grouping-types`, `data-range-modes`, `metric-selection-modes`, `metric-partitioning-modes`, `partitioning-rank-modes`, `org-node-row-selection-modes`, `org-node-template-types`, `org-node-template-visibility-modes`, `pie-chart-types`, `xy-chart-data-item-types` |
-| `data` | `change-request-reasons`, `change-request-status-types`, `change-request-validation-levels` |
+| `data` | `approval-rules`, `change-request-reasons`, `change-request-status-types`, `change-request-validation-levels` |
 | `meta` | `color-tokens` |
 
 `model lookups get time-period-types` and `templates lookups get data-intervals`
@@ -535,27 +627,27 @@ endpoints. For Pie/Donut center, legend-value, slice-label, shape (`pieShape`) a
 
 ### Reporting Commands
 
-Computed values, dashboards, and widgets. `--periods` is required for live data. `--data-interval` is the request grain: `day`, `week`, `month`, `quarter`, `year`, or `match-selected`. Period names are resolved preferring that grain, then other types (`month` + `FY 26` works). Omit `--data-interval` on dashboards to use `defaultDataInterval`, else match-selected. Typed widget commands omit `--data-interval` to use a following widget's default interval, else match selected periods. A widget that fixes its interval ignores the request interval; a following widget's interval is only the default. `computed-values query` and `computed-values audit` can resolve recent periods with `--period-count`.
+Computed values, dashboards, and widgets. `--periods` is required for live data, except on `computed-values query` and `computed-values audit`, which can take the last `--period-count` periods of the tenant's calendar instead (those can lie in the future and hold no values; pick named periods from `cap data availability` when you need data). `--data-interval` is the request grain: `day`, `week`, `month`, `quarter` or `year`; dashboards and widgets also take `match-selected` (`computed-values` does not). Period names are resolved preferring that grain, then other types (`month` + `FY 26` works). Omit `--data-interval` on dashboards to use `defaultDataInterval`, else match-selected. Typed widget commands omit `--data-interval` to use a following widget's default interval, else match selected periods. A widget that fixes its interval ignores the request interval; a following widget's interval is only the default.
 
 ```bash
 # Computed values (via report template filter lens)
-cap reporting computed-values list --template <report-template-id> --data-interval day --periods "Jan 25" [--json]
+cap reporting computed-values list --template <report-template-id> --data-interval day --periods "2026-01-20" [--json]
 
 # Same report on another org structure (an org node template ID, or physical)
 cap reporting computed-values list --template <report-template-id> --org-node-template <org-node-template-id> --data-interval month --periods "Jan 2025" --json
 
 # The report narrowed to some of its metrics, as the report's Metrics chip does (also on download-excel and download-document)
-cap reporting computed-values list --template <report-template-id> --data-interval month --periods "Jan 25" --metrics <metric-id>[,<metric-id>] --json
+cap reporting computed-values list --template <report-template-id> --data-interval month --periods "Jan 2025" --metrics <metric-id>[,<metric-id>] --json
 
 # Framework-grouped report template, optionally narrowed to a framework node
-cap reporting computed-values list --template <framework-report-template-id> --framework-nodes <framework-node-id> --data-interval year --periods "FY 2026" --json
+cap reporting computed-values list --template <framework-report-template-id> --framework-nodes <framework-node-id> --data-interval year --periods "FY 26" --json
 
 # Computed values (ad-hoc metric query, no saved report template required).
 # With --org-nodes, rows are grouped by org node and the table's Org Node column shows each row's org node path.
 cap reporting computed-values query --metrics <metric-id>[,<metric-id>] --data-interval month --period-count 3 --include-metric-details --json
 
 # Computed values audit for post-build verification and CI smoke checks
-cap reporting computed-values audit --metrics <metric-id>[,<metric-id>] --data-interval month --periods "Jan 25" --target-model-version <version> --strict --json
+cap reporting computed-values audit --metrics <metric-id>[,<metric-id>] --data-interval month --periods "Jan 2025" --target-model-version <version> --strict --json
 
 # The report view as PDF or Word
 cap reporting computed-values download-document --template <report-template-id> --data-interval month --periods "Oct 2025,Nov 2025" [--org-nodes <id>] [--format pdf|word] [-o report.pdf]
@@ -563,18 +655,57 @@ cap reporting computed-values download-document --template <report-template-id> 
 
 `download-document` refuses a report too large to build in time with HTTP 400 and a message saying what to narrow, for example `Failed to download document: HTTP 400 This report prints more than 50,000 rows with its calculations expanded, too many for a PDF. Download it as Word or Excel, or choose fewer sites or filters.` The default limits are 50,000 printed rows or 650,000 cells for PDF, and 150,000 rows or 2,000,000 cells for Word. Printed rows include every expanded calculation child and group heading, so they can far exceed the grid's row count. Choose fewer `--org-nodes`, fewer periods or a coarser interval. `download-excel` builds the same rows and has Word's limits (150,000 rows, 2,000,000 cells) plus Excel's own 16,384 columns; a PDF too large is refused with advice to download Word or Excel instead.
 
-| Flag | Description | Required |
-|------|-------------|----------|
-| `--template <id>` | Report template whose filters determine visible metrics | Yes |
-| `--metrics "<ids>"` | Metric IDs for ad-hoc `computed-values query` or `audit`. On `list`, `download-excel` and `download-document`, only these metrics of the report: their rows, or their columns when the report shows metrics in columns. IDs the report does not hold are ignored, and narrative rows are left out while it is set. Omit it for every metric | Yes for `query`, `audit` |
-| `--data-interval <interval>` | day, week, month, quarter, year | Yes |
-| `--periods "<names>"` | Comma-separated period names | Yes for `list`; optional for `query`/`audit` when `--period-count` is supplied |
-| `--period-count <n>` | Resolve the most recent N periods for `computed-values query`/`audit` | No |
+`list`, `download-excel` and `download-document` read through a saved report
+template. `query` and `audit` take metric IDs and need no template.
+
+A report template set to show only rows off target (`showOnlyOffTarget`) lists and downloads only the rows with a
+value its ranges colour Watch or Bad; `list` then ends with `Showing only rows off target (N all clear not shown).`
+(a `warnings` entry with `--json`, where `offTargetApplied` and `offTargetHiddenCount` are also set). With the
+template's conditional formatting off it shows every row and says `Off target needs Conditional Formatting; showing
+every row.` A scope with more values than the server checks at once is refused with HTTP 400 and the message
+`Too many values to check for rows off target (…). Pick fewer sites or periods.`
+
+**`computed-values list`, `download-excel` and `download-document`**
+
+| Flag | Description | Required / default |
+|------|-------------|--------------------|
+| `--template <id>` | Report template ID (GUID) whose filters determine the metrics, rows and columns | Yes |
+| `--data-interval <interval>` | `day`, `week`, `month`, `quarter` or `year` | Yes |
+| `--periods "<names>"` | Comma-separated period names; the command refuses to run without it | Yes |
 | `--org-nodes "<ids>"` | Comma-separated org node IDs; each is that org node only, not the org nodes below it | No |
-| `--org-node-template <id\|physical>` | Org structure to run on: an org node template ID or `physical`. On `list` and `download-excel`, omit it for the template's default structure; on `query` and `audit`, omit it for the physical structure | No |
-| `--discipline-nodes "<id>"` | Narrow the report template discipline scope | No |
-| `--framework-nodes "<id>"` | Narrow the report template framework scope; framework-grouped reports render metrics under framework paths | No |
-| `--metric-types "<types>"` | `input`, `calculation` (comma-separated) | No |
+| `--org-node-template <id\|physical>` | Org structure to run on: an org node template ID or `physical`. Omit it for the template's default structure | No |
+| `--discipline-nodes "<ids>"` | Narrow the report template discipline scope | No |
+| `--framework-nodes "<ids>"` | Narrow the report template framework scope; framework-grouped reports render metrics under framework paths | No |
+| `--metric-types "<types>"` | `input`, `calculation`, `narrative` (comma-separated): the template's row types to show. A type you leave out is hidden, so `input,calculation` shows no comments and `narrative` shows only comments. Left out, every row type of the template shows | No |
+| `--metrics "<ids>"` | Only these metrics of the report: their rows, or their columns when the report shows metrics in columns. IDs the report does not hold are ignored, and narrative rows are left out while it is set. Omit it for every metric | No |
+| `--skip <n>` | `list` only. Rows to skip; `--offset` is an alias and wins when both are given | `0` |
+| `--take <n>` | `list` only. Rows per page, 1 to 1000; `--limit` is an alias and wins when both are given | `500` |
+| `--format pdf\|word` | `download-document` only. Document format | `pdf` |
+| `-o, --output <path>` | Downloads only. File to write | `ComputedValues.xlsx` (`download-excel`), `ComputedValues.pdf` or `ComputedValues.docx` (`download-document`), in the current directory |
+| `--json` | `list`: the full nested response. Downloads: `{"filePath", "fileSize"}` instead of `Downloaded to <path> (<n> bytes)` | No |
+
+**`computed-values query` and `audit`**
+
+| Flag | Description | Required / default |
+|------|-------------|--------------------|
+| `--metrics "<ids>"` | Comma-separated metric IDs (GUIDs), at least one | Yes |
+| `--data-interval <interval>` | `day`, `week`, `month`, `quarter` or `year` | `month` |
+| `--periods "<names>"` | Comma-separated period names. Omit it to take the last `--period-count` periods of the tenant's calendar, which can lie in the future | No |
+| `--period-type <interval>` | Interval used to resolve the `--periods` names or the `--period-count` recent periods: `day`, `week`, `month`, `quarter` or `year` | `--data-interval` |
+| `--period-count <n>` | How many of the calendar's last periods to take when `--periods` is omitted | `4` |
+| `--org-nodes "<ids>"` | Comma-separated org node IDs; each is that org node only. `query` groups the rows by org node whenever it is set; `audit` does when it names more than one | No |
+| `--org-node-template <id\|physical>` | Org structure to run on: an org node template ID or `physical`. Omit it for the physical structure | No |
+| `--include-metric-details` | Add each metric's formula and aggregation methods (`metricDetails`); fails when a metric cannot be found | No |
+| `--target-model-version <n>` | `audit` only. Model version that must be calculated and persisted before the values are trusted | No |
+| `--current` | `audit` only. Use the current model version as the target. Not with `--target-model-version` | No |
+| `--strict` | `audit` only. Exit `6` when the audit has findings | No |
+| `--json` | Full JSON response | No |
+
+Output for `list` and `audit` (text and `--json`) is described in
+[Output Formats](./output-formats.md#computed-values-and-data-availability-output).
+`query` prints the same value table as `list`, preceded by a Metric Details
+table (ID, Name, Type, Formula) with `--include-metric-details`, and ends with
+`<n> value(s) found`.
 
 `--org-nodes`, `--discipline-nodes` and `--framework-nodes` are held inside the
 template's Limit to lists (`orgNodes`, `disciplines`, `frameworks`), or inside
@@ -610,46 +741,63 @@ sites on the page). `data input-values list --json` adds `users`
 `latestAttachmentDate`. Narrative cells (`narrativeValue`, `narrativeColumns`)
 carry the same fields. Each field is left out when the API does not send it.
 
-`--org-node-template` on `list` and `download-excel` must name one of the
+`--org-node-template` on `list`, `download-excel` and `download-document` must name one of the
 report template's allowed org structures; anything else returns no rows. A
 template that fixes its org structure (`showOrgNodeTemplateFilter` false)
 allows only its default structure. Org node IDs belong to one structure, so
 `--org-nodes` must name nodes of the chosen structure; IDs from another
 structure are dropped, and no rows return when none remain.
 
-`templates org-node-templates delete` fails with 409 while a report template
-lists the org structure as allowed, or uses it as the default of a template
-that lets viewers switch. The error names those templates; remove the
-structure from them first.
+`templates org-node-templates delete` fails with 409 while anything uses the
+structure: a report template, dashboard template or table widget template that
+opens on it or lets viewers switch to it, or any setup on one of its generated
+org nodes (overrides, exclusions, a dashboard default site, a notification
+rule). The error lists every use and nothing is deleted. A delete that succeeds
+also removes the org nodes the template generated and the values calculated on
+them; the physical org nodes are not touched.
 
 `computed-values audit --json` returns `ComputedValueAuditResult` with
-`passed`, `summary`, `modelState`, `findings`, and `missingMetricIds`. Findings
-include stale model state, no data rows, all-null values, and requested metrics
-missing from the response. Add `--strict` when CI should receive exit code `6`
-for audit findings while still getting the JSON body.
+`passed`, `summary`, `modelState` (only with `--current` or
+`--target-model-version`), `findings`, and `missingMetricIds`. Findings are
+`STALE_MODEL_STATE` (the target model version has not settled), `NO_DATA_ROWS`,
+`NO_VALUES` (data rows, but every value is null) and `MISSING_METRICS`
+(requested metrics missing from the response). Add `--strict` when CI should
+receive exit code `6` for audit findings while still getting the JSON body;
+without it the audit exits `0` whatever it finds.
 
 ```bash
 # Widget data (type-specific — returns typed JSON for rendering)
-cap reporting widgets info-card <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" [--json]
+# --data-interval is optional: without it a widget that follows the dashboard reads at its own default interval
+# (else the finest period type in --periods), and a widget that fixes its interval always reads at its own.
+cap reporting widgets info-card <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" [--json]
 cap reporting widgets pie-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "FY 26" [--json]
 cap reporting widgets xy-chart <widget-template-id> --org-nodes <id> --data-interval match-selected --periods "FY 26" [--json]
 cap reporting widgets table <widget-template-id> --org-nodes <id> --data-interval quarter --periods "Q1 FY 25" [--json]
-cap reporting widgets text-block <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" [--json]
+# Table filters and paging: --discipline-nodes and --framework-nodes take comma-separated ids; --take returns one page
+# (--skip needs --take); without --take every row is returned.
+cap reporting widgets table <widget-template-id> --org-nodes <id> --periods "FY 26" [--discipline-nodes <id>[,<id>]] [--framework-nodes <id>[,<id>]] [--skip 0 --take 50] [--json]
+cap reporting widgets text-block <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" [--json]
 # A gauge reads at ONE site: name one org node (the server refuses more with a 400, "A gauge shows one site").
 # Text prints the value (marked "off the scale" past a set end), range name, distance to the nearest range edge,
 # shape, scale settings and the ranges' arcs; --json returns value, arcs[], edges[], distance, offScale and the scale.
 cap reporting widgets gauge <widget-template-id> --org-nodes <id> --periods "Mar 2026" [--json]
 
 # Widget data (legacy CSV compatibility payload, not dashboard Table render JSON)
-cap reporting widgets get-data <widget-template-id> --org-node <id> --periods "FY 24, FY 25" [--json]
+# Interval: as for the typed widget commands (optional; a fixed widget reads at its own).
+cap reporting widgets get-data <widget-template-id> --org-node <id> --periods "FY 24, FY 25" [--data-interval quarter] [--json]
 
 # Dashboard data — CSV columns are the union of every widget's effective interval/range
 cap reporting dashboards get-data <dashboard-template-id> --org-node <id> --periods "FY 26" [--json]
 cap reporting dashboards get-data <dashboard-template-id> --org-node <id> --data-interval month --periods "FY 26" [--json]
 cap reporting dashboards get-data <dashboard-template-id> --org-node <id> --data-interval match-selected --periods "FY 26" [--json]
+# One section only: --layout-node <id>; --scope descendants (default: the section and every section under it) or
+# peers (the section and the sections beside it). With no --layout-node, peers reads only the top-level sections.
+cap reporting dashboards get-data <dashboard-template-id> --layout-node <layout-node-id> --scope peers --org-node <id> --periods "FY 26" [--json]
 cap reporting dashboards get-insights <dashboard-template-id> <layout-node-id> --org-node <id> --periods "FY 26" [--json]
-# Prints the summary's title, then each insight's type, severity (Good, Watch, Bad) and text. --json returns
-# {title, subtitle, footnote, styleConfiguration, insights[]} as the dashboard shows it.
+# The layout node must be a section of the dashboard that holds an AI Summary. With AI off for the workspace the
+# command is refused before that check. Prints the summary's title (when it has one), then each insight's type,
+# severity (Good, Watch, Bad) and text. --json returns {title, subtitle, footnote, insights[]} as the dashboard shows
+# it; a field the summary leaves empty is left out.
 
 # Dashboard header resolved for a selection (eyebrow, title, subtitle, badge + token warnings)
 cap reporting dashboards header <dashboard-template-id> --org-node <id> --periods "Q1 FY 26, Q2 FY 26" [--data-interval quarter] [--json]
@@ -684,22 +832,35 @@ cap templates dashboard-templates download-excel -o dashboards.xlsx
 cap templates dashboard-templates upload-excel -f dashboards.xlsx --json
 ```
 
-`lint` checks a file or a saved template (`--id`) against the server's rules without saving. Each error prints as `Error   [Code] field: message`, and the command exits 2 when save would refuse it. `create` and `save` lint first and send nothing lint refuses. `audit` reports the same lint codes, plus a `NO_WIDGETS` warning. Codes include `UnsafeText` (header or callout text holding `<`, `>`, `{`, `}`, `;`, `javascript:`, `expression(` or `url(`; words such as "description" are fine), `OutOfBounds`, `WidgetTemplateNotFound`, `UnknownOrgStructure`, `DefaultOrgNodeOutsideStructure`, and the site limit codes `SiteLimitRequiresFixedStructure`, `DefaultOutsideLimit` and `SiteNotInStructure` (`orgNodes`, the sites viewers may pick). Excel upload errors carry the same codes, at the column that holds the setting.
+`lint` checks a file or a saved template (`--id`) against the server's rules without saving. Each error prints as `Error   [Code] field: message`, and the command exits 2 when save would refuse it. `create` and `save` lint first and send nothing lint refuses. `audit` reports the same lint codes, plus a `NO_WIDGETS` warning. Codes include `NameRequired`, `NameNotUnique` (a name another dashboard template has; a saved template keeps its own), `UnsafeText` (header or callout text holding `<`, `>`, `{`, `}`, `;`, `javascript:`, `expression(` or `url(`; words such as "description" are fine), `OutOfBounds`, `WidgetTemplateRequired`, `WidgetTypeRequired` (also for a widget type id outside 0–4, 6, 7), `InvalidTarget` (a group on an item that does not take it, such as a callout on a widget other than a Text Block), `UnknownField`, `InvalidColor`, `UnsupportedValue`, `MismatchedName` (an enum `name` that does not match its `id`), `FreeTextCss` (a CSS string where a structured length belongs), `StyleTooLarge` (a style group over 8 KB), `TextTooLong`, `TabsOnlyAtRoot`, `WidthOnlyBelowTopLevel` (a `nodeLayout.width` on a top-level section), `UnsupportedDefaultDataInterval`, `UnknownOpeningPeriod`, `WidgetTemplateNotFound`, `UnknownOrgStructure`, `UnknownAllowedStructure`, `DefaultOrgNodeOutsideStructure`, the link codes `LinkHasTwoTargets`, `LinkedTargetNotFound` and `LinkedTabMissing` (a warning), and the site limit codes `SiteLimitRequiresFixedStructure`, `DefaultOutsideLimit` and `SiteNotInStructure` (`orgNodes`, the sites viewers may pick). Excel upload errors carry the same codes, at the column that holds the setting.
 
 The JSON contract adds `showDataIntervalFilter` (default `false`) and `defaultDataInterval` (`{ "id": 2, "name": "Month" }`, omit for Match selected periods) at the template root. For the org structure it has `orgNodeTemplate` (`{id}`, null = physical): the default structure. Set `showOrgNodeTemplateFilter: true` to let viewers switch between `orgNodeTemplates` (`[{id}]`; empty = every structure the viewer can access) plus the physical structure when `allowPhysicalStructure` is true (default). The default must be one of them ("The default org structure must be one of the allowed org structures."), and a switchable structure needs `showOrgNodeFilter: true` ("Viewers who can switch the org structure need the Sites filter."). `defaultOrgNode` belongs to the default structure and applies there only. Excel carries the same settings in the "Show Org Node Template Filter", "Org Node Templates" (semicolon-separated names) and "Allow Physical Structure" columns. The template root also has `dashboardStyle` and the following optional groups on `treeItems`:
 
 | JSON group | Applies to | Fields |
 |------------|------------|--------|
-| `dashboardStyle` | Dashboard page and canvas | `backgroundColor` (paints the whole dashboard page), `foregroundColor`, `pagePadding` (blank = standard 20 px frame), `headerPlacement` (`Default` inset or `FullWidth`), `contentPadding`, `contentWidth`, `contentAlignment` |
-| `nodeLayout` | Structural nodes only | `layoutMode`, `horizontalAlignment`, `verticalAlignment`, `minHeight`, `headerBehavior`, `spacing.padding`, `spacing.margin`, `spacing.gap`, `responsive.stackBelow`, `responsive.columns`, `responsive.wrap` |
-| `nodeStyle` | Structural nodes only | `backgroundColor`, `foregroundColor`, `titleColor`, `headerBackgroundColor`, `contentBackgroundColor`, `typography`, `borderColor`, `borderRadius` |
-| `placementLayout` | Widget and narrative placements only | `widthBehavior`, `horizontalAlignment`, `verticalAlignment`, `minHeight`, `spacing.padding`, `spacing.margin`, `spacing.gap`, `responsive.fullWidthBelow` |
-| `callout` | Structural nodes and Narrative placements only | `variant`, `severity`, `icon`, `collapsible`, `titleTranslations`, `bodyTranslations` |
+| `dashboardStyle` | Dashboard page and canvas | `backgroundColor` (paints the whole dashboard page), `foregroundColor`, `fontFamily`, `fontWeight`, `fontSize`, `pagePadding` (blank = standard 20 px frame), `headerPlacement` (`Default` inset or `FullWidth`), `contentPadding`, `contentWidth`, `contentAlignment` |
+| `nodeLayout` | Structural nodes (sections) only | `layoutMode`, `horizontalAlignment`, `verticalAlignment`, `minHeight`, `headerBehavior`, `spacing.padding`, `spacing.margin`, `spacing.gap`, `responsive.stackBelow`, `responsive.columns`, `responsive.wrap`, `width` (only on a section inside another section, `WidthOnlyBelowTopLevel`; it puts the section in its parent's row) |
+| `nodeStyle` | Structural nodes (sections) only | `backgroundColor`, `foregroundColor`, `fontFamily`, `fontWeight`, `fontSize`, `titleColor`, `headerBackgroundColor`, `contentBackgroundColor`, `typography`, `borderColor`, `borderWidth`, `borderRadius`, `shadow`, `accentColor`, `accentWidth` |
+| `placementLayout` | Widget placements only | `widthBehavior`, `horizontalAlignment`, `verticalAlignment`, `minHeight`, `spacing.padding`, `spacing.margin`, `spacing.gap`, `responsive.fullWidthBelow` |
+| `callout` | Structural nodes (sections) and Text Block placements only | `variant`, `severity`, `icon`, `collapsible`, `titleTranslations`, `bodyTranslations` |
+
+The dashboard-level `header.style`, `filterRegion.style` and `tabStrip.style` take the `nodeStyle` fields; `header.style`
+also takes `badgeForegroundColor`. `header` holds `title`, `eyebrow`, `subtitle`, `badge` (plain text, at most 250
+characters each) and `style`. `filterRegion` holds `style`, `position` (Above, Below), `spacing`, `bar`
+(`backgroundColor`, `borderColor`, `borderWidth`, `padding`) and `controls` (`backgroundColor`, `foregroundColor`,
+`borderColor`). `tabStrip` holds `style`, `hoverBackgroundColor`, `hoverForegroundColor` and `tabBorderRadius`. There is
+no `accentSide` on any dashboard part: it belongs to widget template styles only. Any other field is refused
+(`UnknownField`).
 
 Widget placement is **layout-only** — the placement wrapper contributes width,
 alignment, minimum height, spacing, and responsive behavior. All widget chrome
 (background, border, shadow, corner radius, padding, accent) is owned by each
 widget's own `styleConfiguration`, managed through `templates widget-templates`.
+A placement carries `placementLayout` only: there is no `placementStyle`, and a save ignores one.
+
+Every widget placement needs `widgetTemplate` (`{ "id": "<widget template id>" }`, a template of the same type) and
+`widgetType`: 0 Info Card, 1 Pie Chart, 2 XY Chart, 3 AI Summary, 4 Table, 6 Text Block, 7 Gauge. Id 5 (the retired
+Narrative placement) is refused; for commentary, place a Text Block widget template.
 
 Allowed enum/token values are:
 
@@ -714,11 +875,15 @@ Allowed enum/token values are:
 | Spacing token | None, XS, S, M, L, XL |
 | Responsive breakpoint | Never, Sm, Md, Lg |
 | Typography | Default, Compact, Standard, Emphasis |
+| Font family | Theme, Sans, Serif, Mono, Nunito, Roboto, Poppins, Arial |
+| Font weight | Default, Normal, Medium, Semibold, Bold |
+| Shadow | Default, None, Sm, Md, Lg |
+| Section width (`nodeLayout.width`) | QuarterScreen, ThirdScreen, HalfScreen, TwoThirdScreen, ThreeQuarterScreen |
 | Width behavior | WidgetSizeDefault, Auto, Fill |
 | Callout variant | None, Info, Success, Warning, Critical, Narrative |
 | Callout severity | Default, Low, Medium, High, Critical |
 
-Use safe color values only: registry design tokens from `cap meta lookups get color-tokens`, `#rgb`, `#rrggbb`, or `#rrggbbaa`. Invalid identifiers, `rgb(...)`/`rgba(...)`, `var(...)`, raw CSS, HTML, scripts, callbacks, and URL values are rejected on strict save. Dashboard and widget Excel uploads warn at the cell level and ignore invalid color cells instead of failing the row. Use safe icon tokens containing letters, numbers, underscores, or hyphens.
+Use safe color values only: registry design tokens from `cap meta lookups get color-tokens`, `#rgb`, `#rrggbb`, or `#rrggbbaa`. Invalid identifiers, `rgb(...)`/`rgba(...)`, `var(...)`, raw CSS, HTML, scripts, callbacks, and URL values are rejected on strict save. Dashboard and widget Excel uploads warn at the cell level and ignore invalid color cells in the JSON and color columns instead of failing the row; the exception is the dashboard's `Card Background Color` and a section's `Background Color`: a changed value that is not a token or hex is refused. Use safe icon tokens containing letters, numbers, underscores, or hyphens.
 
 Structured lengths are JSON objects, not CSS strings. Use a single `value` or side-specific `top`, `right`, `bottom`, and `left` numbers with `unit: { "id": 0, "name": "Px" }` or `unit: { "id": 1, "name": "Rem" }`. Free-text CSS shorthands such as `"1rem 2rem"` are rejected.
 
@@ -740,7 +905,7 @@ columns, by name. One upload can create a dashboard and link to it.
 
 Excel dashboard-template workbooks include `Dashboard Style JSON` on the dashboard row and row-level metadata columns named `nodeLayoutJson`, `nodeStyleJson`, `placementLayoutJson`, and `calloutJson`. These cells contain the same JSON objects used by `save`.
 
-`WidgetSize` remains the default width for widget and narrative placements. Use `placementLayout.widthBehavior` only when a placement should Auto-size or Fill its available track. Widget-template internals — including all chrome — are configured through `templates widget-templates`; dashboard placement layout only controls how that widget is sized and positioned within its track.
+`WidgetSize` remains the default width for widget placements. Use `placementLayout.widthBehavior` only when a placement should Auto-size or Fill its available track. Widget-template internals — including all chrome — are configured through `templates widget-templates`; dashboard placement layout only controls how that widget is sized and positioned within its track.
 
 **Widget command discovery for agents:**
 
@@ -765,6 +930,7 @@ cap templates dashboard-templates audit --help
 cap reporting widgets --help
 cap reporting widgets info-card --help
 cap reporting widgets pie-chart --help
+cap reporting widgets gauge --help
 cap reporting widgets table --help
 cap reporting widgets text-block --help
 cap reporting widgets xy-chart --help
@@ -841,6 +1007,10 @@ errors first, as `Error   [Code] field: message`, then a count line. The exit
 code is `2` when there is at least one error and `0` otherwise. `--json` prints
 the API result unchanged: `{ "errors": [...], "warnings": [...], "notes": [...] }`.
 It needs `Templates.Manage`.
+
+Every type reports `WidgetTypeChanged` (field `widgetType`, stage `template`)
+when the config's `widgetType` differs from the saved template's: it is then the
+only issue, and `save` refuses it. Create a new template to change the type.
 
 Table templates report, among others, `NameRequired`, `NameDuplicate` (another
 template in the tenant has the name), `MetricsRequired` (Static selection with
@@ -921,8 +1091,8 @@ table fixes its interval and `--data-interval` asks for another one, the JSON ha
 row: the CLI pages through the preview 1000 rows at a time until `totalCount` (the Preview API alone returns only the
 table's first page, `pageSize` rows, to a request without `take`). Text mode prints the same grid as `cap reporting widgets table`; `--json`
 prints the same table render contract. Table, info card, text block, pie chart, XY chart and gauge templates preview
-(the CLI reads the type from `widgetType` in the file); any other type is
-refused (HTTP 400). A draft wider than the report grid's cell
+(the CLI reads the type from `widgetType` in the file). The CLI has no AI Summary
+preview output; preview an AI Summary in the web editor. A draft wider than the report grid's cell
 limit is refused with code `WideGridCellLimit`. It needs `Templates.Manage` and
 `Reporting.View`.
 
@@ -943,7 +1113,8 @@ A text block previews in one request and renders exactly as
 text resolve to IDs first, as `save` stores them; a following text block reads at
 `--data-interval`. Text mode prints the resolved title, subtitle, description and
 footnote and any warnings; `--json` prints the text block render contract, where
-each value span carries the `periodName` it was read at. A text block that would
+each value span carries the `periodName` it was read at (a narrative span, the
+period its text was written for). A text block that would
 not render (no text at all, no period window) is refused with HTTP 400, each
 message under its field.
 
@@ -988,12 +1159,30 @@ resolves to, without saving it, the same way `report-templates
 resolve-content` does. Give exactly one of `--file` (the same payload as
 `save`) or `--id` (a saved template, as stored). Text mode prints
 `Metrics (n)` and `Narratives (n)` with one name per line; `--json` prints
-`{ "metrics": [{id, name}], "narratives": [{id, name}] }`. Table, info card and pie chart
-templates resolve. An info card that picks its metrics lists them; one that
+`{ "metrics": [{id, name}], "narratives": [{id, name}] }`. Table, info card, pie chart
+and gauge templates resolve (a gauge lists its one metric); any other type is
+refused with HTTP 400. An info card that picks its metrics lists them; one that
 filters metrics lists every metric its filters match, whatever your data
 permissions (the card's rows override these by metric id); it lists no
 narratives. A pie lists its slice metrics the same way (picked, or matched by
 its filters), not its center metric. It needs `Templates.Manage`.
+
+#### Delete a widget template
+
+```bash
+cap templates widget-templates delete <guid> [--json]
+```
+
+`delete` needs `Templates.Delete`. It is refused while a dashboard template
+places the widget template: nothing is deleted, the API answers `409`, and the
+CLI prints the error and every dashboard template that places it under `uses:`
+(the template, the kind of record, and that dashboard template's name). Remove
+those placements, then delete again. An id that does not exist reports that the
+template was already absent.
+
+Which dashboards use a widget template is shown only in the web app (the widget
+template editor); there is no CLI command for it, and none is planned. From the
+CLI, the refused delete's `uses:` list is the way to see them.
 
 **Info Card style discovery for agents:**
 
@@ -1022,7 +1211,7 @@ cap templates widget-templates sample --widget-type pie --json
 cap templates widget-templates schema --widget-type pie --json
 cap templates widget-templates get <widget-template-id> --json
 cap templates widget-templates save --file pie-chart.json --json
-cap reporting widgets pie-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" --json
+cap reporting widgets pie-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" --json
 ```
 
 The widget-type variant is `pie`; `pie-chart` is accepted as a readability
@@ -1076,10 +1265,13 @@ echo '{...}' | cap <domain> <entity> create [--json]
 - `model inputs`, `model calculations`, `model metric-attribute-types`
 - `model narratives`, `model narrative-attribute-types`, `model narrative-overrides`
 - `masterdata org-nodes`, `masterdata disciplines`, `masterdata frameworks`
+- `masterdata org-node-attribute-types`, `masterdata discipline-attribute-types`, `masterdata framework-attribute-types`
 - `masterdata units`, `masterdata data-sources`
 - `templates capture-templates`, `templates report-templates`
 - `templates widget-templates`, `templates dashboard-templates`, `templates org-node-templates`
-- `data input-values`, `data change-requests`
+- `data change-requests`
+
+`data input-values create` takes flags, not a file; see [Input values](#input-values).
 
 A metric attribute type is a name and its list of values; `create` needs at least one value:
 
@@ -1090,9 +1282,8 @@ EOF
 ```
 
 To change one, send the whole type to `cap model metric-attribute-types save` with its `id` and every value to keep,
-each as `{ "id": "<value-id>", "name": "..." }` (take the ids from `valueDetails` in `get --json`; `values` there is
-names only). A value without an `id` matches a stored value of the same name, or is added. A stored value left out is
-removed. Removing a value, or deleting a type, that anything uses (metrics, narratives, templates, widget filters and so on) is refused with the list of the
+each as `{ "id": "<value-id>", "name": "..." }` (`get --json` prints them in that shape, so start from it). A value
+without an `id` matches a stored value of the same name, or is added. A stored value left out is removed. Removing a value, or deleting a type, that anything uses (metrics, narratives, templates, widget filters and so on) is refused with the list of the
 uses; clear them on the metrics first. Set a type's value on an input or calculation with `attributeValues` (see
 [Metric Attributes and Applicability](./model-building.md#metric-attributes-and-applicability)).
 
@@ -1108,7 +1299,7 @@ uses the one selected site. Table widget templates still need an Org Node-only
 chain for metrics as columns. A metrics-as-columns page is limited to
 2,000,000 cells (rows on the page × metrics × periods) and 80,000 columns:
 over that, `reporting computed-values list`, the input-value grid commands
-and template previews get a 400 with `code: "WideGridCellLimit"` and the
+and previews (the widget `preview` command and the web editor) get a 400 with `code: "WideGridCellLimit"` and the
 cell and column counts. A `take: 0` column-list request is refused only
 when the columns alone are over the cap; a request without `take` is
 counted at the 1,000-row paging maximum. Ask for fewer metrics, sites or periods, a coarser interval, or a
@@ -1200,8 +1391,9 @@ metrics are shown as columns; Excel download still writes them because Excel
 is always metrics-as-rows.
 Report templates may set `expandCalculations: true` with
 `expandCalculationsMaxDepth` between 1 and 20 (default 10). Expansion is
-rejected when `showMetricsInColumns` is true or any level is on columns
-(`ExpandCalculationsRequiresRowGrouping`).
+rejected when `showMetricsInColumns` is true (`ExpandCalculationsRequiresRows`)
+and when any grouping level is on columns (`ExpandCalculationsRequiresRowGrouping`);
+a template that breaks both gets both codes.
 Report templates may also set `showEvidence: true` (default false): the
 report's `download-excel` and `download-document` (PDF and Word) output then
 add an Evidence column after each value column (`<period> Evidence`, or
@@ -1222,6 +1414,8 @@ template Excel workbook they are the `Show Change Requests` and
 false. A capture or validation completion report refuses both
 (`MeasureExcludesChangeRequests`, see below).
 
+<a id="report-template-progress"></a>
+
 Report templates may set `measure` (`{ "id": 0 }` Value, the default; `1`
 Capture completion; `2` Validation completion). A completion template
 counts, per cell, the values of its inputs and narratives that are expected
@@ -1241,7 +1435,7 @@ with a `Measure…` code (for example `MeasureRequiresMetricsInRows`). A selecti
 (item × site × period) is refused with "Too many values to count. Narrow the
 sites or the period."
 
-A completion template may set `showWhoIsNext: true` (HB-618): each row then
+A completion template may set `showWhoIsNext: true`: each row then
 names who acts next on its outstanding values (`whoIsNext` on each row and
 `next` on each cell, with `users` and `validationLevels` naming the ids), by the
 reminder rules: capturers of a blank, the open level's validators, or whoever
@@ -1262,7 +1456,7 @@ nothing. The band rules apply, and an end must be a number: a
 `lowerBoundMetric` or `upperBoundMetric`, `requireComment` or `autoValidate`
 is refused. `save`, `create` and `upload-excel` refuse a breach with the
 rule's message, exit code 2; `lint` names its code (for example
-`CompletionBandsLimitMetric`). The bands only colour the browser, PDF and Word;
+`CompletionBandsLimitMetric`). The bands colour the browser, PDF, Word and Excel;
 `computed-values list --json` returns them as `completionBands`.
 
 On a completion template, `reporting computed-values list --json` adds
@@ -1276,13 +1470,15 @@ validation, 3 In validation, 4 Validated, 5 Rejected. Use `--json`: the table
 output shows no completion figures. `download-document` prints the figures
 with a Total row and column, and `download-excel` writes the same layout as
 one sheet. For a list of values to filter, use a template laid out down to the item. A value counts in the column that holds
-its period's end (a quarterly input in the quarter-end month); a period is
+its period: a column shorter than the item's interval holds the period's last day (a quarterly input in the
+quarter-end month), and a longer one holds the period that starts in it (a week in the month it starts in); a period is
 due once its last day is before today's UTC date.
 Each of the site, discipline and framework filters has two lists.
 `orgNodes`, `disciplines` and `frameworks` (plus the matching
 `*AttributeFilters`) are the **Limit to** lists: no viewer reaches data
 outside them, whether or not the filter is open. Empty means everything the
-viewer can access. `defaultOrgNodes`, `defaultDisciplines` and
+viewer can access. Each pick is that node only, not the nodes below it: list
+every discipline or framework whose metrics should show. `defaultOrgNodes`, `defaultDisciplines` and
 `defaultFrameworks` are the **Default** picks the grid starts on. They must
 sit inside the matching Limit to list when it has picks (error code
 `DefaultOutsideLimit`). An empty Default starts on the Limit to picks.
@@ -1377,7 +1573,10 @@ Latest Completed, an unknown value is a row error).
 sites ordered by one metric's figure instead of by name:
 `{ "metric": { "id": "<metric id>" }, "timePeriodOffset": 0, "highestFirst": true }`.
 `timePeriodOffset` counts back from the latest period with figures for that
-metric (`0`) to `-11`. Omit it, or send `null`, for name order; `get --json |
+metric (`0`) to `-11`. Only sites move: sites with the same parent go by
+figure when none of them has sites below it; any other set of siblings stays in
+name order, so branches stay together. Blanks go last; equal figures go by
+name. Omit it, or send `null`, for name order; `get --json |
 save` keeps it. The save refuses it with `RowOrderExcludesProgress` on a
 capture or validation progress report, `RowOrderRequiresSiteRows` when Site is
 not a row level or a Discipline or Framework level sits above it,
@@ -1403,15 +1602,55 @@ Type`, `Card Image File Name` and `Card Image Data` columns; a workbook without
 them clears the look and warns. Sites, disciplines and framework nodes follow
 the same image and colour rule, and `get --json` now includes their `image`.
 
+#### Get, schema and sample for capture and report templates
+
+```bash
+cap templates capture-templates schema [--json]
+cap templates capture-templates sample [--json]
+cap templates capture-templates get <id> [--json] [--include-bindings] [--include-metrics] [--output-version 2]
+cap templates report-templates get <id> [--json] [--include-bindings] [--output-version 2]
+```
+
+`schema --json` prints the create contract (field lookups and the wrapper
+property); `sample --json` prints a payload you can edit and pass to
+`create --file`. Start every new template from them.
+
+`get --json` prints the stored template as `create` and `save` take it,
+including `spreadsheetTemplateMetrics` and `spreadsheetTemplateNarratives`.
+`--include-bindings`, `--output-version 2` or, for capture templates only,
+`--include-metrics` (with `--json`) wrap the same template in an envelope:
+`{ "tenant": "...", "captureTemplate": {...}, "detailMode": "bindings" | "metrics", "warnings": [] }`
+(`reportTemplate` for report templates, always `"detailMode": "bindings"`). Text output prints the settings, not
+the metric list.
+
+Payload fields not described elsewhere on this page:
+
+| Field | Meaning |
+|---|---|
+| `includedDataTypes` | Row types, `{ "id" }`: Input, Calculation (reports only), Narrative. Empty on update keeps the stored types; a new capture template defaults to Input, a new report to Input and Calculation. Picks and narrative attribute filters of a switched-off type are cleared on save. |
+| `metricTypes`, `showMetricTypeFilter` | Report only. A non-empty `metricTypes` is folded into `includedDataTypes` on save and stored empty; `showMetricTypeFilter` still gives viewers a metric type filter. |
+| `spreadsheetTemplateMetrics` | The picked metrics, in `sortOrder`. Each may carry `friendlyName` / `translatedFriendlyNames` (the column label override, at most 250 characters, unique per language) and `bands`. A template with picks ignores the metric, discipline and framework attribute filters and shows no new metric until you add it. |
+| `spreadsheetTemplateNarratives` | The picked narratives, in `sortOrder`; `null` keeps the stored ones. |
+| `defaultExpandedLevels` | Tree levels open when the grid opens, 0 to 10; `null` opens all. |
+| `metricTooltipProperties`, `metricTooltipAttributeTypeIds` | What the metric-name tooltip shows (same values as `metricPropertyColumns` and `metricAttributeTypeIds`); empty shows no tooltip. |
+| `showConditionalFormatting`, `allowConditionalFormattingToggle` | Colour cells by the metric's bands, and let viewers switch it; both default to `true`. |
+| `includeIntegratedInputs` | Capture: also show inputs fed by a data source; default `false`. |
+| `showPendingFilter`, `showOnlyPending` | Capture: offer the "Needs my action" choice on the grid's Rows filter, and open on it. |
+| `name` | At most 250 characters. |
+
+There is no CLI or MCP preview for capture and report templates; preview is in
+the web editor only. Use `lint` and `resolve-content` instead.
+
 #### Lint a capture or report template
 
 ```bash
 cap templates capture-templates lint --file template.json [--json]
-cap templates report-templates lint --file template.json [--json]
+cat template.json | cap templates report-templates lint [--json]
 ```
 
-`lint` checks a template JSON file (the same payload as `create` and `save`)
-without saving it. A template that lists its metrics (`spreadsheetTemplateMetrics`) ignores the metric
+`lint` checks a template JSON (the same payload as `create` and `save`), from
+`--file` or stdin, without saving it. There is no `--id`: to lint a saved
+template, `get` it to a file first. A template that lists its metrics (`spreadsheetTemplateMetrics`) ignores the metric
 attribute filters and the discipline and framework attribute filters, and also the disciplines and
 frameworks (limits, defaults and viewer filters) unless they scope narratives that are shown and not
 listed; one that lists narratives ignores the narrative attribute filters. `lint`, `save` and preview
@@ -1424,7 +1663,11 @@ message carries values (a limit, a range, narrative names) also has `params`,
 by camelCase name, which `--json` passes through; the text output keeps
 printing `message`. The exit code
 is `2` when there is at least one error and `0` otherwise. `--json` prints the
-API result unchanged: `{ "errors": [...], "warnings": [...] }`.
+API result unchanged: `{ "errors": [...], "warnings": [...], "notes": [...], "counts": {...} }`.
+**Notes** (such as the row-type and nodes-below codes below) never block either. `counts` gives how many
+`metrics`, `narratives`, `orgNodes`, `disciplines` and `frameworks` the template
+resolves to, and `estimatedCells` for a metrics-as-columns template (the worst
+case the wide-grid check uses).
 
 | Code | Template | Meaning |
 |---|---|---|
@@ -1433,13 +1676,17 @@ API result unchanged: `{ "errors": [...], "warnings": [...] }`.
 | `SiteDefaultMissing` | capture, report | The site filter is open and single-select, `orgNodes` limits it to more than one site, and `defaultOrgNodes` is empty: viewers start with no site. |
 | `IntervalNotSet` | capture, report | `dataInterval` is not set, so the template shows days. |
 | `NarrativesOutsideIntervalOrScope` | capture, report | Bound narratives no longer match `dataInterval`, the Limit to `orgNodes` or the Limit to `disciplines`. |
+| `ShowsNoRows` | capture, report | The template resolves no metrics and no narratives, whatever the cause (row types, Limit to lists, picked lists, filters, a capture template's interval), so it shows no rows. The issue's `field` is `disciplines` when the template has Limit to disciplines, else `frameworks`, else the metric or narrative list. |
+| `DisciplinesBelowLeftOut` | capture, report | Note: a Limit to discipline has disciplines below it that are not listed, so their metrics and narratives do not show. `params.names` lists each such pick with how many it leaves out, for example `Environmental (25)`. |
+| `FrameworksBelowLeftOut` | capture, report | Note: the same for Limit to `frameworks`. |
 
 Other error codes include `SingleOrgNodeRequired`, `SingleDefaultOrgNodeRequired`,
 `DefaultOutsideLimit`, `SiteNotInStructure`, `StructureSwitchReportOnly`,
 `DefaultStructureOutsideLimit`, `SiteLimitRequiresFixedStructure`,
 `FixedSitesRequireFixedStructure`, `SwitchableStructureRequiresOpenSites`,
 `MetricsInColumnsRequiresGrouping`, `TimePeriodsInRowsRequiresMetricsInColumns`,
-`ExpandCalculationsRequiresRows`, `DuplicateNarratives`, `UnknownNarratives`
+`ExpandCalculationsRequiresRows`, `ExpandCalculationsRequiresRowGrouping`,
+`RowOrderMetricNotInTemplate` (report row order on a metric the template does not show), `DuplicateNarratives`, `UnknownNarratives`
 (a bound narrative that does not exist in the tenant), `UnknownOrgNodeTemplate`
 and `BandMetricReferenceInvalid` (a range compares with its own metric or one
 that does not exist). A range whose limit metric's unit has no conversion to the
@@ -1511,6 +1758,148 @@ On upload:
   cell. That template is not saved; the other templates in the file still
   save. Upload narratives (`model narratives`) before the templates.
 
+#### Capture and report template workbooks
+
+`download-excel` writes one row per template, then one child row per picked metric (and per narrative, see above).
+Paths are the only key: no ids are written, and an upload resolves every org node, discipline and framework by its
+path (sites within the template's default structure). Tree-node lists are written and read with `;` only, so a comma
+inside a name is safe. Data Grouping lists are written with `, `; the other name lists use `;`.
+
+- **Long lists.** A tree-node list (Org Nodes, Disciplines, Frameworks and the three Default lists) stays in one cell
+  until it would pass Excel's 32,767-character limit; then that cell is left empty and each path goes on its own
+  continuation row (all or nothing per column). Upload accepts both shapes, and a mix. A template's layout can
+  change between downloads as its lists grow.
+- **Errors.** An upload parses everything first. A template commits only when its whole block has no errors; later
+  rows that repeat a rejected template's name are skipped, so no template is saved with part of its metrics. An
+  unresolvable path is reported by row, column and path. Rule breaches still return HTTP 200 with `uploadErrors`;
+  whole-template issues point at the template's first row and the Name column. The site rules
+  (`SingleOrgNodeRequired`, `SingleDefaultOrgNodeRequired`, `DefaultOutsideLimit`) are errors on upload.
+
+| Column | Kind | Notes |
+|---|---|---|
+| `Data Grouping`, `Data Interval`, `Show Discipline Filter`, `Show Org Node Filter`, `Show Framework Filter`, `Show Data Interval Filter`, `Allow Multi Org Node Select`, `Allow Multi Time Period Select`, `Show Only Rows With Values` | both | As the JSON fields. |
+| `Show Rows With Values Filter`, `Show Change Requests`, `Allow Change Requests Toggle` | both | Missing or blank = false, without a warning. |
+| `Show Metrics In Columns` | both | On a template with no grouping level it imports as false with the warning "'Show Metrics In Columns' needs at least one grouping; using false." |
+| `Show Time Periods In Rows` | both | After `Show Metrics In Columns`; missing = false; set without metrics as columns it imports as false with a warning. |
+| `Allowed Data Grouping Levels` | both | Listed with `, `, for example `None, OrgNode, Discipline`. |
+| `Default Org Nodes`, `Default Disciplines`, `Default Frameworks` | both | Same path format and overflow as the Limit to lists; missing = empty. |
+| `Org Node Template`, `Show Org Node Template Filter`, `Org Node Templates`, `Allow Physical Structure` | both | Capture rows must leave the structure blank and the switch false (`StructureSwitchReportOnly`). `Org Node Templates`: names separated by `;`, blank = every structure the viewer can reach. `Allow Physical Structure`: missing = true. |
+| `Metric Property Columns`, `Metric Attribute Type Columns` | both | Names separated by `;`; the default is Unit of Measure. |
+| `Show Conditional Formatting`, `Allow Conditional Formatting Toggle` | both | Default true. |
+| `Show Pending Filter`, `Show Only Pending` | capture | Offer, and open on, the Rows filter's needs-action choice. Default false. |
+| `Sort Order` | metric row | Display order. |
+| `Name Override` | metric row | The template's label for the metric, per language; blank falls back to the friendly name, then the name. A `Friendly Name` header is read the same way. A workbook without the column keeps stored overrides; over 250 characters is a row error. |
+| `Bands` | metric row | Blank uses the metric's bands; `none` turns colouring off for this template. A workbook without the column keeps stored bands. |
+| `Expand Calculations` | report | The editor calls it "Break calculations down into their inputs". |
+| `Show Evidence` | report | Optional; missing = off. |
+| `Measure`, `Completion Bands` | report | `Measure`: Value (default), Capture, Validation. `Completion Bands` in the bands text format; blank or missing = the defaults (`danger-subtle/text-primary; 40:warning-subtle/text-primary; 90:success-subtle/text-primary`); `none` colours nothing. |
+| `Metric Types`, `Show Metric Type Filter` | report | `Metric Types` is read from older workbooks and folded into the row types (a list that leaves no metric row type keeps the row types); the template then stores none. `Show Metric Type Filter` gives viewers the metric type filter. |
+
+#### Capture and report template grid reads
+
+These apply to the grid endpoints behind `data input-values list` and `reporting computed-values list`, and to direct
+API callers.
+
+- **Interval.** Capture shows only inputs whose own interval is the requested interval; a report shows computed values
+  at the requested interval whatever the metric's interval.
+- **Sites.** Fixed filter, no picks: the template's default sites. Fixed, with picks: the picks that are also defaults.
+  Open, no picks: the defaults. Open, with picks: the picks inside the Limit to list (all of them when the list is
+  empty). Nothing left means no data. The web's All sites sends `allOrgNodes: true` with no `orgNodeKeys` (an empty list
+  alone means the defaults); it is honoured only while the site filter is open.
+- **Rows with values.** `showOnlyRowsWithValues` (default false) is applied on the server before paging and the total;
+  zero counts as a value; with metrics as columns a row qualifies when any applicable metric at its site has a value.
+  A request may send it (true, false, or null for the template default) only while `showRowsWithValuesFilter` is true.
+- **Rows off target.** `showOnlyOffTarget` (default false) keeps only rows with a value its ranges colour Watch or Bad,
+  on the server before paging and the total; ranges with no value and values with no ranges keep no row. It applies
+  only while the template's conditional formatting is on (otherwise every row shows and `offTargetSuspended` is true).
+  A request may send `offTargetOnly` only while `showOffTargetFilter` is true, and `conditionalFormatting: false` while
+  `allowConditionalFormattingToggle` is true. Responses carry `offTargetApplied` and `offTargetHiddenCount` (all-clear
+  rows left out); `data input-values list` and `reporting computed-values list` print `Showing only rows off target (N
+  all clear not shown).` A scope with more values than the server checks at once is refused with HTTP 400, code
+  `too_many_values_for_off_target`.
+- **Viewer grouping.** A request may carry `dataGroupingChoice` (with `columnDataGroupingLevels`). While the template
+  lets viewers regroup, the server uses it (null = the default) and answers 400 for a repeated level, a level outside
+  `allowedDataGroupingLevels`, or a flat chain while None is not allowed; otherwise it is ignored. A choice without
+  `columnDataGroupingLevels` puts every level on rows.
+- **Expand calculations.** Child rows ignore the template's metric type, discipline, framework, attribute and picked
+  list filters, but keep the viewer's discipline access and site exclusions. A template stored with expansion and
+  metrics as columns loads with expansion off; the report ignores expansion when a viewer moves a level to columns.
+- **Value column filter keys:** `timePeriod_{i}_metric_{key}`, or `timePeriod_{i}_group_{key}` with metrics as rows.
+- **Metric columns and tooltips.** `metricPropertyColumns` render in enum order. Rows carry `metadataColumns` and
+  `metadataValues`, the tooltip `tooltipColumns`; with metrics as columns the `take: 0` metadata response adds
+  `metricTooltips` (one per metric, with base unit and precision). Aggregation and calculation phase use enum names;
+  Formula and Calculation Phase are blank on input rows. `metricTooltipProperties` and
+  `metricTooltipAttributeTypeIds` default to `[]` (no tooltip).
+- **Wide grids.** The 400 body is `{ "error", "code": "WideGridCellLimit", "cells", "maxCells", "columns", "maxColumns" }`.
+  The limits are the API's `WideGrid` options (`WarningCells`, `MaxCells`, `MaxColumns`). The save check's worst case is
+  metrics × column groups × the periods in one year at the template's interval (the tenant's finest interval when
+  viewers may change it) × 100 rows. The web viewer offers page sizes up to 100 on metrics-as-columns grids.
+- **Downloads.** The report Excel download is one sheet: merged column headings, collapsible group headings, band
+  colours, a note on each cell with files, and Who is next as the column after the row name (in every format). Excel
+  stops at 150,000 rows or 2,000,000 cells by default; operators change the limits with the API's `ReportDocument`
+  settings (`PdfMaxRows`, `PdfMaxCells`, `WordMaxRows`, `WordMaxCells`, `ExcelMaxRows`, `ExcelMaxCells`), because a
+  download must finish inside the gateway's 100-second timeout.
+
+**Save and lint responses.** A rejected `save` or `create` answers 400 with `errors` keyed by the camelCase field (for
+example `orgNodes`), without codes; `lint` gives the codes. Lint `counts` come from the template's own settings only
+(the caller's permissions and viewer filters do not apply): capture counts only inputs at the template's interval (and
+data-fed inputs only when `includeIntegratedInputs` is true); sites are the picks, else the default structure's nodes
+narrowed by the site attribute filters; `narratives` is 0 when Narrative is not a row type; `counts` is `null` when the
+row types are not valid for the kind.
+
+#### Get, schema and sample for org node templates
+
+```bash
+cap templates org-node-templates schema [--json]
+cap templates org-node-templates sample [--json]
+cap templates org-node-templates get <id> [--json] [--output-version 2]
+```
+
+`get --json` prints a short summary (id, name, description, type and
+visibility mode). To read a template in full and change it, use
+`get <id> --output-version 2 --json`: it prints
+`{ "tenant": "...", "orgNodeTemplate": {...} }` with the whole stored template,
+and `save --file`, `create --file` and `lint --file` accept that output as it
+is (they unwrap `orgNodeTemplate`).
+
+```bash
+cap templates org-node-templates get <id> --output-version 2 --json > template.json
+# edit template.json
+cap templates org-node-templates lint --file template.json --json
+cap templates org-node-templates save --file template.json
+```
+
+Payload fields (`sample --json | jq '.payload'` prints a filled example):
+
+| Field | Meaning |
+|---|---|
+| `name`, `description` | Name at most 250 characters, without `<`, `>`, `;`, tabs or line breaks; unique in the workspace. |
+| `orgNodeTemplateType` | `{ "id": 0 }` Rule Based, the only type. Manual (`1`) is refused. |
+| `visibilityMode` | `{ "id": 0 }` Full Projected Hierarchy (default): the groups with every org node and its own structure below. `1` Grouping Nodes Only: only the groups; needs at least one grouping. `2` Hierarchy Below Groupings: like 0, but a nested group's org nodes sit below the group they belong to, so a top-level group is not repeated under each value. |
+| `orgNodeTemplateGroupings` | `[{ "orgNodeAttributeType": { "id" }, "sortOrder" }]`: the attribute types that build the tree, `sortOrder` 1 at the top. One per attribute type. Org nodes without a value go into an `Unknown` group. Empty gives a flat list of the filtered org nodes. |
+| `orgNodeTemplateFilters` | `[{ "id": <attribute type id>, "selectedValues": [{ "id": <value id> }] }]`: an org node must carry one of the values of each listed type (values inherit down the tree). Take value ids from `cap masterdata org-node-attribute-types list --json` (`valueDetails[].id`); names alone are not enough. |
+| `translatedNames`, `translatedDescriptions` | Per-language names; `[]` uses `name` and `description` in your language. |
+
+Save rebuilds the template's org nodes at once, in the same transaction, and
+matches existing ones by path so their values stay. An org node the rule no
+longer produces is removed with the setup made on it.
+
+Lint and save answers:
+
+| Code or status | When |
+|---|---|
+| `NameNotUnique` (lint), 409 `Org node template already exists.` (save) | A new template takes a name the workspace already uses. |
+| `InvalidFilterValue` (lint), 400 (save) | A filter value id is not a value of that attribute type in this workspace. |
+| 400 validation errors | Name missing, too long or unsafe; type not Rule Based; unknown visibility mode; Grouping Nodes Only without a grouping. |
+| `RollDownBlankOnUnanchoredGroups` (warning) | A top-level group has no physical org node of the same name above its org nodes, and the workspace has Roll Down inputs: targets, factors and limits, and the ratios and bands that use them, are blank on those groups. Never blocks a save. Fix: group first by an attribute whose one value is set on the root, then use visibility mode 2. |
+
+`create` and `save` lint first and stop on errors. Permissions: `list`, `get`,
+`lint` and `download-excel` need `Templates.View`; `create`, `save` and
+`upload-excel` need `Templates.Manage`; `delete` needs `Templates.Delete`. You
+see only the templates you are granted. There is no CLI preview of an unsaved
+template's tree: save it and list its org nodes with
+`cap masterdata org-nodes list --template <id> --json`.
+
 ### Update Existing Item
 
 ```bash
@@ -1542,7 +1931,6 @@ echo '{
     "title": { "foregroundColor": "text-primary", "fontWeight": "Bold", "fontSize": 14, "borderWidth": 0 },
     "value": { "foregroundColor": "text-primary", "fontWeight": "Bold", "fontSize": 32 },
     "trend": {
-      "accentColor": "neutral",
       "fontWeight": "Normal",
       "showLabel": false,
       "up": { "color": "success", "icon": "arrow-up" },
@@ -1558,6 +1946,8 @@ echo '{
       "timePeriodAggregationMethod": { "id": 1, "name": "Sum" },
       "partitioningRankMode": { "id": 0, "name": "None" },
       "partitioningRankLimit": null,
+      "dataPeriodStart": 0,
+      "dataPeriodEnd": 0,
       "sortOrder": 1
     },
     {
@@ -1567,17 +1957,21 @@ echo '{
       "timePeriodAggregationMethod": { "id": 1, "name": "Sum" },
       "partitioningRankMode": { "id": 0, "name": "None" },
       "partitioningRankLimit": null,
+      "dataPeriodStart": 0,
+      "dataPeriodEnd": 0,
       "sortOrder": 2
     }
   ]
 }' | cap templates widget-templates create --json
+```
 
-Info Card comparisons use ordinary selected metrics, Calculation metrics, and display-property tokens. Raw API/CLI JSON uses stored GUID-form tokens such as `[metric-guid]`, `[metric-guid]|-1|`, `#trend[metric-guid]`, `{narrative-guid}`, or `{narrative-guid}|-1|`; the widget editor and Widget Template Excel use metric names (`[Metric Name]`) and narrative names (`{Narrative Name}`) and transpose them to GUIDs internally. Narrative tokens are allowed only in TextBlock, InfoCard and Table title, subtitle (TextBlock), description, and footnote; find narrative ids with `cap model narratives list --json`. Widget Template Excel preserves the same bounded style contract in the `Info Card Style` JSON column; do not add target, benchmark, prior, delta, or delta-percent columns or CLI-only fields.
+Info Card comparisons use ordinary selected metrics, Calculation metrics, and display-property tokens. Raw API/CLI JSON uses stored GUID-form tokens such as `[metric-guid]`, `[metric-guid]|-1|`, `#trend[metric-guid]`, `{narrative-guid}`, `{narrative-guid}|-1|`, or `{narrative-guid}#period`; the widget editor and Widget Template Excel use metric names (`[Metric Name]`) and narrative names (`{Narrative Name}`) and transpose them to GUIDs internally. Narrative tokens are allowed only in TextBlock, InfoCard and Table title, subtitle (TextBlock), description, and footnote; find narrative ids with `cap model narratives list --json`. Widget Template Excel preserves the same bounded style contract in the `Info Card Style` JSON column; do not add target, benchmark, prior, delta, or delta-percent columns or CLI-only fields.
 
 Info Card style JSON is schema-limited. `fontFamily` must be one of `theme`, `sans`, `serif`, `mono`, `nunito`, `roboto`, `poppins`, or `arial`; `fontSize`, `borderWidth`, and panel `accentWidth` are bounded integers. `accentSide` and `accentWidth` are panel-only fields. A border renders only with positive `borderWidth` plus safe `borderColor`; a panel accent edge renders only with `accentSide`, positive `accentWidth`, and safe `accentColor`.
 
 Trend presentation is configured per Info Card through `styleConfiguration.trend`. Direction keys are `up`, `down`, `flat`, and `unknown`; each direction accepts a registry `color` token or hex value and a bounded `icon` token. Use `icon: "none"` for color-only trends. Do not use raw CSS classes, FontAwesome class names, HTML, scripts, `rgb(...)`, `var(...)`, or `url()` values.
 
+```bash
 # PieChart
 echo '{
   "name": "Waste Breakdown",
@@ -1669,6 +2063,8 @@ echo '{
   "discipline": { "id": "<discipline-id>" },
   "dataRangeMode": { "id": 1, "name": "Static" },
   "dataInterval": { "id": 3, "name": "Quarter" },
+  "dataPeriodStart": -3,
+  "dataPeriodEnd": 0,
   "metricSelectionMode": { "id": 0, "name": "Static" },
   "timePeriodAggregationMethod": { "id": 1, "name": "Sum" },
   "dataGrouping": { "id": 1, "name": "OrgNode" },
@@ -1728,6 +2124,11 @@ Widget templates can carry advanced `valueSelectionConfig` in JSON create/save
 payloads and widget-template Excel import/export. The
 same validator runs for API, CLI JSON, and Excel upload, so unsupported matrix
 cells and unknown nested fields fail consistently.
+
+Selection runs over every value the widget reads before it orders and limits them. Over 2,000 value cells it warns
+(`DASHSELECT_PROJECTION_THRESHOLD_EXCEEDED`); over 10,000 a table renders no rows and warns
+(`DASHSELECT_PROJECTION_HARD_LIMIT_EXCEEDED`). Narrow the sites, periods or metrics. A table ranks each site on its
+stored value for the latest period picked; it never combines periods.
 
 Use schema and sample commands to inspect the editable shape:
 
@@ -1986,17 +2387,17 @@ AI Summary templates use the same shared WidgetTemplate API and CLI command surf
 |------|------|
 | `dataGrouping` | Required; primary row grouping. `additionalDataGrouping` holds optional Then By levels (0–2). OrgNode anywhere in the chain requires `orgNodeRowSelectionMode`. Framework anywhere requires Dynamic metric selection. |
 | Layout | `showMetricsInColumns` needs a grouping, or `showTimePeriodsInRows` (`MetricsInColumnsRequiresGrouping`). `showTimePeriodsInRows` needs `showMetricsInColumns` (`TimePeriodsInRowsRequiresMetricsInColumns`). `columnDataGroupingLevels` must be chain levels and leave a row and a column (`ColumnDataGroupingLevelOutsideChain`, `LayoutRequiresRow`, `LayoutRequiresColumn`). `showTotalRow` outside an OrgNode-only, metrics-as-columns layout is a warning (`TotalRowNeedsSiteOnly`). `valueSelectionConfig` (order and limit) needs OrgNode on rows: in the chain and not in `columnDataGroupingLevels` (`ValueSelectionNeedsSiteGrouping`; a warning on tables saved before the rule). `showDataIntervalFilter: false` (the table fixes its interval) needs a `dataInterval` (`IntervalFixedNeedsInterval`). `pageSize` (Rows per page) is 1 to 1000, default 50 (`PageSizeOutOfRange`). `heightMode` is `0` Fixed or `1` FitRows (`UnknownHeightMode`); `maxHeightPx` is 200 to 2000, default 600, checked only for Fixed (`MaxHeightOutOfRange`). `defaultExpandedLevels` (Open levels) is 0 to 10, default 10, every group open (`DefaultExpandedLevelsOutOfRange`). Left out, an update keeps the stored value; the CLI drops a JSON `null`, so send the default value (`50`, `0`, `600` and `10`) to reset one. |
-| Matrix (HB-716) | `layout` `{ "id": 1 }` lays the table out by two metric attributes: `matrixRowAttributeTypeId` and `matrixColumnAttributeTypeId`, required and different (`TableMatrixRowAttributeRequired`, `TableMatrixColumnAttributeRequired`, `TableMatrixAttributesMustDiffer`, `TableMatrixAttributeNotMetricType`). `timePeriodAggregationMethod` adds up the periods (Sum 1, Average 2, LastValue 3, Min 4, Max 5; `None` is `TableMatrixPeriodTotalNone`). List settings on a matrix are refused per field (`TableMatrixSettingNotAllowed`). With conditional formatting on, a matrix hides the rows and columns with no Watch or Bad value and names them; off, it shows every value. `cap reporting widgets table` prints a matrix with the widget's own formatting setting and names what it hides. |
+| Matrix | `layout` `{ "id": 1 }` lays the table out by two metric attributes: `matrixRowAttributeTypeId` and `matrixColumnAttributeTypeId`, required and different (`TableMatrixRowAttributeRequired`, `TableMatrixColumnAttributeRequired`, `TableMatrixAttributesMustDiffer`, `TableMatrixAttributeNotMetricType`). `timePeriodAggregationMethod` adds up the periods (Sum 1, Average 2, LastValue 3, Min 4, Max 5; `None` is `TableMatrixPeriodTotalNone`). List settings on a matrix are refused per field (`TableMatrixSettingNotAllowed`). With conditional formatting on, a matrix hides the rows and columns with no Watch or Bad value and names them; off, it shows every value. `cap reporting widgets table` prints a matrix with the widget's own formatting setting and names what it hides. A `layout` other than 0 List or 1 Matrix is `UnknownTableLayout`. When two or more metrics land in one cell, the first by name shows and the render warns `TABLE_MATRIX_CELL_SHARED`. |
 | Tooltips | `metricTooltipProperties` and `metricTooltipAttributeTypeIds` choose the metric-name tooltip, with the same rules as `metricPropertyColumns` and `metricAttributeTypeIds`. |
 | Metric selection | Metrics are listed or filtered, never both. Static tables use explicit `dataItems[]` and ignore the metric filters, which `save` clears (a Static table with filters and no `dataItems[]` saves as Dynamic); picked narratives likewise ignore the narrative scope. Dynamic tables use discipline, framework, metric-attribute, discipline-attribute, and framework-attribute filters and clear explicit data items on save. Metric types come from the row types (`includedDataTypes`). |
 | Org-node scope | `orgNodeAttributeFilters`: Applied after Children/Descendants: keeps only the sites that carry one of the chosen values for every filtered attribute type (OR within a type). Each site is checked on its own values, plus those of the site it references in an org structure. On the physical structure a site does not inherit its parent's values; sites in an org structure carry the values they inherited when the structure was built. Parent sites are not added back. With no match the table returns its columns and no rows. The total row, when shown, ignores the filter: it is the dashboard site's own figure (on a progress table, the whole scope's). This is not the deferred `OrgNodeAttribute` grouping mode. Widget site rows and report site rows differ. A table widget starts from the one site the dashboard shows and lists its children or all its descendants (`orgNodeRowSelectionMode`); its `orgNodeAttributeFilters` then keep only the matching sites, as a flat list. A report template starts from the sites the viewer picks (several allowed); its site attribute filter keeps the matching sites plus their parent sites. Both check each site's own attribute values. |
-| Against target | `showAgainstTarget` adds Target, Variance and a bar per row against the row's `dataItems[].targetMetric`, else where its ranges turn good (bullet chart rules; one shared scale only for one unit within 10×, across the whole table). Needs one value per row and metric values; refused otherwise (`TableAgainstTargetNeedsOneValuePerRow`, `TableAgainstTargetNeedsValues`); a `targetMetric` without it is refused (`TableTargetMetricNeedsAgainstTarget`). `reporting widgets table` adds Target, Variance and Reading columns and a `Scale: shared, 0 – 4` or `Scale: own per row` line. |
+| Against target | `showAgainstTarget` adds Target, Variance and a bar per row against the row's `dataItems[].targetMetric`, else where its ranges turn good (bullet chart rules; one shared scale only for one unit within 10×, decided by the rows with something to draw, across the whole table). Needs one value per row and metric values; refused otherwise (`TableAgainstTargetNeedsOneValuePerRow`, `TableAgainstTargetNeedsValues`); a `targetMetric` without it is refused (`TableTargetMetricNeedsAgainstTarget`). `reporting widgets table` adds Target, Variance and Reading columns and a `Scale: shared, 0 – 4` or `Scale: own per row` line. |
 | Custom columns | `showMetricValue`, `metricPropertyColumns` (`MetricProperty` EnumDTO list), and `metricAttributeTypeIds` control visible helper/value columns. When `showMetricValue` is false, at least one of `metricPropertyColumns` or `metricAttributeTypeIds` must be non-empty. |
 | Row types | Row types (`includedDataTypes`) are the switches for Input, Calculation and Narrative. A type that is off shows none, whatever its filters, and `save` clears its picked items and its own filters (lint note `RowTypesExcludeBoundNarratives` or `RowTypesExcludeBoundCalculations`). Empty or left out means the default on create (a table or report: Input and Calculation; a capture template: Input) and the stored row types on update; it never means every type. |
-| Narrative Scope | With no narratives picked: `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters`. Empty discipline or framework filters mean the ones the dashboard shows; narratives never take the metric filters. |
+| Narrative Scope | With no narratives picked: `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters`. Empty discipline or framework filters mean the table's scope: the dashboard's disciplines and frameworks, limited to `metricFrameworkFilters`, with `metricDisciplineFilters` standing in when the dashboard picks no discipline. Set ones keep only the nodes inside that scope (a node or one of its children); none inside shows no narratives. The metric filters reach narratives only through that scope. |
 | Picked narratives | `narratives[]` contains `{ narrative: { id, name }, sortOrder }` entries; any picked means exactly those, and `save` clears the narrative scope. `narrativeSelectionMode` and `narrativeScopeConfigured` are retired (an older file's Static with nothing picked saves with narratives off). |
 | Org-node template | Do not author `orgNodeTemplateId` on new Table widgets; the table runs on the org structure the dashboard is showing. |
-| Style | `styleConfiguration` uses the bounded Table style contract for slots, `rowLabelHeader`, `zebraStripeColor`, column overrides, row overrides, conditional formatting, and categorical color tags. |
+| Style | `styleConfiguration` uses the bounded Table style contract for slots, `rowLabelHeader`, `zebraStripeColor`, `rangeIcon` (how range icons look: `colorBy` Value\|Reading, `weight` Solid\|Outline, `size` Small\|Regular\|Large), column overrides, row overrides, conditional formatting, and categorical color tags. |
 | Deferred columns/grouping | Arbitrary static-text columns, org-node-attribute display columns, expression columns, and `OrgNodeAttribute` row grouping are not current authoring fields. |
 | Render budget | The platform applies table render budgets server-side; budget values are not designer JSON inputs. |
 | `--help` | Available on `cap templates widget-templates --help`, `cap reporting widgets --help`, and each widget subcommand |
@@ -2047,6 +2448,10 @@ cap <domain> <entity> delete <id> [--json]
 cap model inputs delete <id>
 ```
 
+**Units in use are kept.** `cap masterdata units delete <id>` is refused while any input, calculation, site
+override or other unit's conversion still uses the unit; the error lists them. Change or remove those first. The
+unit's own conversions are deleted with it.
+
 **Delete several inputs or calculations at once.** `cap model inputs delete` and `cap model calculations delete` also take `--ids` (`-i`): comma- or whitespace-separated GUIDs on one flag. A positional `<id>` is added to the list; duplicates are ignored, and an all-zero GUID counts as invalid. Repeated `--ids` flags last-win, so put every ID on one flag.
 
 ```bash
@@ -2060,6 +2465,7 @@ cap model inputs delete --ids "$(cat input-ids.txt)" --json     # one ID per lin
 - IDs that do not exist or are the wrong metric type (an input ID passed to `calculations delete`) are rejected by the preview; nothing is started for them. Calculations or inputs still used outside the set are kept, not deleted: a formula, band or unit conversion, a widget, capture or report template, a dashboard, or a narrative. Nothing is removed from those records. The text output prints `Kept, still in use:` with every use as `<record>: <kind>: <name>`; remove those uses first, then delete again.
 - Exit codes: `0` when every ID was deleted; `6` (partial result) when some were deleted and others were rejected or blocked; `2` when nothing was deleted; `4` when the operation failed; `5` on timeout. In `--json` output, `success` is `true` when at least one ID was deleted, so a partial delete has `success: true` and exit code `6`.
 - `--json` returns `entityIds` (the distinct IDs sent), `entityId` (only for a single ID), `operationId`, `status`, the `deletedCount`, `blockedCount`, `rejectedCount` and `warningCount` counts, and `resultSummary` with the first 10 reasons per group, plus `inUse` (every use of the kept records, as `item`, `kind`, `name`) and `inUseSummary`. The API reports counts and reasons, not a per-ID outcome list.
+- While it waits, the command renews a `cap auth login` session's access token before each status check. If renewal needs a new login, it exits `3` with the login error and the `delete-status` command to run afterwards; a network or rate-limit failure during renewal is retried at the next check.
 - The operation keeps running on the server after `--timeout-seconds` (default 600). Check it with:
 
 ```bash
@@ -2096,64 +2502,71 @@ cap model metrics delete-eval --type input --discipline-nodes <id> --start --con
 
 `--start` without `--confirm-delete`, without a positive `--max-targets`, with more targets than `--max-targets`, or with a preview of zero targets is refused before anything is deleted. Metrics in use are kept, as above.
 
-### Delete Tenant
+### Tenants
 
 ```bash
-cap system tenants delete <tenant-id-or-exact-name> [--force] [--yes] [--timeout-seconds 300] [--json]
-cap system tenants delete-status <operation-id> [--json]
-cap system tenants delete-watch <operation-id> [--timeout-seconds 300] [--json]
+cap system tenants schema [--json]
+cap system tenants sample [--json]
+cap system tenants list [--json]
+cap system tenants get <tenant-id-or-exact-name> [--json]
+cap system tenants create [--file tenant.json] [--json]
+cap system tenants save [--file tenant.json] [--json]
+cap system tenants delete <tenant-id-or-exact-name> [--yes] [--json]
+cap system tenants fiscal-config update [--first-month 1-12] [--first-day 0-6] [--tenant-id <id>] [--json]
 ```
 
-`cap system tenants delete` accepts a tenant ID or exact tenant name. The
-command is destructive and the server requires the all-tenants administrator
-claim.
+`list` needs only a sign-in, `get` needs System View, `create` and `save` need System Manage, and `delete` needs
+System Delete. The
+step-by-step guide is [Create and Configure a Tenant](../recipes/configuration/create-tenant.md).
 
-| Flag | Description |
-|------|-------------|
-| `--force` | Use the async force-delete operation flow. The CLI previews row counts, starts an operation with the preview confirmation phrase, then watches status. |
-| `--yes` | Skip confirmation prompts for automation. The destructive preview is still printed before the operation starts. |
-| `--timeout-seconds` | Maximum seconds to watch the async operation before returning timeout exit code `5`. The operation continues server-side; resume with `delete-watch`. |
-| `--json` | Output JSON, including blocker details when the delete is blocked. |
+- `list` shows the tenants you belong to (the ones `cap auth switch-tenant` can open).
+- `get --json` prints `{"tenant": {...}}`: the name, fiscal settings, reporting periods, both level lists, the members
+  (`users`, with `isSelected` and their roles), `slug`, `provisioningMode`, `autoLinkPolicy`, `domainAllowlist`,
+  `defaultRoleTemplate` and, when you may see them, the AI settings (`ai`).
+- `create` and `save` read a JSON file (or standard input). They accept the `get --json` output as it is, or the bare
+  tenant object. `save` needs the tenant's `id`; `create` ignores any `id`.
+- `create` refuses a name that already belongs to a tenant, including one you are not a member of and names that
+  differ only in case, spaces or punctuation: `A tenant called '<name>' already exists. Open it to change it, or pick another
+  name.` Nothing changes. To change a tenant you belong to, use `get` and `save`.
+- Start a new tenant from `sample --json` (its `payload`). A file copied from another tenant's `get` carries that
+  tenant's members: clear `users` before `create`. `create` sends no `id` or `slug`, so a copy with a new `name` becomes a
+  new tenant; one that keeps the original name is refused (previous point).
+- `schema --json` lists the required and optional fields. Required: `name`, `firstMonth`, `firstDay`, `firstYear`,
+  `timePeriodTypes`, `validationLevels`, `changeRequestLevels`, `users`. Optional: `id`, `lastYear`, `slug`,
+  `provisioningMode`, `autoLinkPolicy`, `domainAllowlist`, `defaultRoleTemplate`, `aiSettings`.
 
-Default flow:
+| Field | Values |
+|-------|--------|
+| `firstMonth` | `{ "id": 1 }` (January) to `{ "id": 12 }` |
+| `firstDay` | `{ "id": 0 }` (Sunday) to `{ "id": 6 }` (Saturday) |
+| `timePeriodTypes` | At least one of `{ "id": 0 }` Day, `1` Week, `2` Month, `3` Quarter, `4` Year (`cap model lookups get time-period-types`) |
+| `validationLevels`, `changeRequestLevels` | Ordered by `sortOrder`; each has a `name` and an `approvalRule`: `{ "id": 0 }` First Wins or `{ "id": 1 }` Consensus (`cap data lookups get approval-rules`) |
+| `provisioningMode` | `{ "id": 0 }` Manual (default), `1` Auto, `2` Approval |
+| `autoLinkPolicy` | `{ "id": 0 }` None (default), `1` By email, `2` Always |
+| `defaultRoleTemplate` | The roles people get when they join under Auto |
+| `aiSettings` | Leave out to keep AI as it is; use the `ai-config` commands below to change it |
 
-```bash
-cap system tenants delete "E2E Force Delete 20260612"
-```
+What a save does:
 
-1. Prompts for confirmation unless `--yes` is supplied.
-2. Sends `DELETE System/Tenants` with `{ "entityKeys": ["<id>"], "force": false }`.
-3. On success, exits `0` and prints `Tenant deleted.` plus any warnings.
-4. On `409 TENANT_DELETE_BLOCKED`, prints the blocker table and exits with `EXIT_BLOCKED` (`7`).
+- **Members are replaced.** On `save`, the users with `isSelected: true` become the tenant's members, with their
+  `roles`; everyone else is removed. Saving the tenant you are signed in to keeps you while you are in the list (`get`
+  always lists you); saving another tenant adds you only when you tick yourself. Edit the list `get` printed rather than writing a new one. On `create`, you become the first member.
+- **Removing a reporting period deletes its values.** Input values captured at a period you leave out of
+  `timePeriodTypes` are deleted permanently.
+- **Calculations restart only for calendar changes:** a new first month, first day, first or last year, or reporting
+  periods. A rename, a member change or an AI change does not.
+- **Without change-request levels** nobody can approve a change request: submitted requests wait until a level is
+  added.
+- The JSON output (`--json`) of `create` and `save` is `{ "success": true, "id": "<tenant-id>", "warnings": [] }`.
 
-Force flow:
+`delete` permanently removes the tenant and all its data. It asks for confirmation unless `--yes` is given (required
+when input is redirected); declining prints `Aborted.` and exits `0`. It refuses the tenant you are signed in to:
+switch to another tenant first (`cap auth switch-tenant <id>`), or it fails with exit code `2`. There is no preview,
+force option or background operation.
 
-```bash
-cap system tenants delete "E2E Force Delete 20260612" --force --timeout-seconds 600
-```
-
-1. Calls `POST System/Tenants/Delete/Preview` and prints the target, blocker, and row-count preview.
-2. Prompts for the exact confirmation phrase unless `--yes` is supplied.
-3. Calls `POST System/Tenants/Delete/Operations` with the expected total row count and confirmation phrase.
-4. Polls `GET System/Tenants/Delete/Operations/{operationId}/Status` until terminal status or timeout.
-5. On success, prints the operation ID and per-table deleted row counts. On timeout, exits `5` and prints a resume command.
-
-Resume or inspect an operation:
-
-```bash
-cap system tenants delete-status <operation-id> --json
-cap system tenants delete-watch <operation-id> --timeout-seconds 600
-```
-
-Exit codes:
-
-| Scenario | Exit Code | Notes |
-|----------|-----------|-------|
-| Deleted or user declined a prompt | `0` | Decline prints `Aborted.` and sends no further destructive request. |
-| Blocked by tenant data or residual guard | `7` (`EXIT_BLOCKED`) | JSON output includes `blockers`; text output prints a blocker table. |
-| Async force delete watch timeout | `5` | Operation continues server-side. Use `delete-status` or `delete-watch <operation-id>` to resume. |
-| Validation or non-interactive prompt without `--yes` | `2` | Use `--yes` for scripts and CI. |
-| Auth, tenant, API, timeout, or transport errors | Existing shared CLI exit codes | See `cap schema --json` for the current exit-code contract. |
+`fiscal-config update` changes the fiscal first month and/or first day of the week of the current tenant (or
+`--tenant-id`) and keeps everything else. Changing these after data is captured leaves stored values at their old
+period starts. `--confirm` is accepted and ignored, with a warning.
 
 ### Tenant AI configuration
 
@@ -2179,15 +2592,52 @@ cap system tenants ai-config usage      [--tenant-id <id>] [--from yyyy-MM-dd] [
 - `test` without a key tests the key in use; it exits 1 when the test fails. Key tests are limited to 10 a minute per person.
 - `remove-key` forgets the stored client key and leaves AI as it is. It is refused while AI uses the client's key: turn AI off or switch to `--key-source nxgn` first. Revoke the key at the provider too.
 
-`reporting dashboards get-insights` reports `ai_disabled` (409), `ai_unavailable` with a reason (409, not retryable) and `ai_busy` with a reason (503, retryable). See [Configure a Tenant's AI](../recipes/configuration/configure-ai.md).
+`reporting dashboards get-insights` reports `ai_disabled` (409), `ai_unavailable` (409, not retryable), `ai_busy` (503, retryable) and `ai_request_invalid` (422, the provider rejected the request; not retryable). `ai_unavailable` and `ai_busy` carry a reason only for callers who can manage the tenant's AI settings. See [Configure a Tenant's AI](../recipes/configuration/configure-ai.md).
 
 ### Bootstrap local tenant
 
 ```bash
-cap system tenants bootstrap-local <name> --from-aspire [--force-new] [--json]
+cap system tenants bootstrap-local <name> (--from-aspire | --api-url <url>) [--config-dir <dir>] [--env-file <path>]
+    [--key-name-prefix CLI-E2E] [--force-new] [--json]
 ```
 
-Reuses an exact tenant name when present, and leaves that tenant's configuration unchanged. When the reused tenant lacks any of the Day, Week, Month, Quarter or Year periods, the command warns and names the missing ones. A new tenant gets all five. `--force-new` appends `yyyyMMddHHmmss` and **creates a new Identity organisation** entitled to the current user. There is no teardown: leftover names such as `residual-h2 20260824122327` stay on the Identity picker until you `cap system tenants delete` them (switch off that tenant first). Prefer reuse for shared users such as testera. No in-repo test should pass `--force-new` against a shared human Identity user.
+For local development stacks: uses your current login, creates or reuses the tenant, mints an API key for it (named
+with `--key-name-prefix`) and writes an isolated config folder and an env file (default
+`.capstone-bootstrap/capstone.env`) that sets `CAPSTONE_API_KEY`. `--from-aspire` finds the API URL of the running
+local stack; `--api-url` names it instead.
+
+Reuses an exact tenant name from your tenant list when present, and leaves that tenant's configuration unchanged. A
+name that belongs to a tenant outside your list, or differs only in case, spaces or punctuation from an existing tenant's, is
+refused like `create`. When the reused tenant lacks any of the Day, Week, Month, Quarter or Year periods, the command warns and names the missing ones. A new tenant gets all five. `--force-new` appends `yyyyMMddHHmmss` and **creates a new Identity organisation** entitled to the current user. There is no teardown: leftover names such as `residual-h2 20260824122327` stay on the Identity picker until you `cap system tenants delete` them (switch off that tenant first). Prefer reuse for shared users such as testera. No in-repo test should pass `--force-new` against a shared human Identity user.
+
+### Input values
+
+```bash
+cap data input-values list --template <capture-template-id> --data-interval <day|week|month|quarter|year> \
+    [--periods "<name>,<name>" | --date-from <yyyy-MM-dd> --date-to <yyyy-MM-dd>] \
+    [--org-nodes <id>,...] [--discipline-nodes <id>,...] [--framework-nodes <id>,...] \
+    [--skip <n>] [--take <n>] [--json]
+cap data input-values get <id> [--minimal] [--json]
+cap data input-values create --org-node <id> --input <metric-id> --period-type <day|week|month|quarter|year> \
+    --start-date <yyyy-MM-dd> [--minimal] [--json]
+cap data input-values save [--file values.json] [--chunk-index <n> --chunk-count <n>] [--json]
+cap data input-values download-excel --template <id> --data-interval <type> \
+    [--periods "..." | --date-from <yyyy-MM-dd> --date-to <yyyy-MM-dd>] \
+    [--org-nodes ...] [--discipline-nodes ...] [--framework-nodes ...] [--output <file.xlsx>] [--json]
+cap data input-values upload-excel <file.xlsx> [--timeout-seconds 600] [--json]
+cap data input-values upload-status <upload-id> [--json]
+```
+
+- `list` reads the capture template's grid. `--periods` (period names from `data time-periods list`) and `--date-from`/`--date-to` (every period of the interval that overlaps the range; give both) are optional and cannot be combined. Paging is by grid row: `--skip` (default 0) and `--take` (default 500, at most 1000); `--offset` and `--limit` are aliases. `--json` returns the full grid response; its rows are under `rows`.
+- `get --minimal` leaves out the validation workflow and change history.
+- `create` is get-or-create for one cell: it returns the stored value, or a blank one (empty `id`) that is not stored until you `save` it.
+- `save` reads a JSON array, or `{"inputValues": [...]}`, from `--file` or stdin. `timePeriodType` may be left out: the CLI fills it from the metric's data interval. `--chunk-index`/`--chunk-count` (one-based) only label a chunk of a large seed load in the `--json` result.
+- `attachments` on a `save` item: leave it out (or `null`) to keep the value's files. A list replaces them: an item
+  with only an `id` keeps that file, a new item carries `fileName` and base64 `data` (`contentType` optional), and `[]`
+  removes every file. New files follow the web limits (50 MB each and per save, 10 per value). To copy files between
+  tenants without touching the values, use `attachments download` / `upload` (see [Copy attachments between tenants](#copy-attachments-between-tenants)).
+- `download-excel` takes the same filters as `list` and writes `InputValues.xlsx` to the current directory unless `--output` names a file.
+- `upload-excel` is all-or-nothing (one error and nothing is saved, exit `4`); the exceptions and the error output are in [Bulk import](../recipes/data-management/bulk-import.md).
 
 ### Input value history
 
@@ -2195,7 +2645,8 @@ Reuses an exact tenant name when present, and leaves that tenant's configuration
 cap data input-values history --metric <id> --org-node <id> --data-interval month --start-date 2026-01-01 [--json]
 ```
 
-Returns the capture-cell audit log, including after the value has been cleared.
+Returns the capture-cell audit log, including after the value has been cleared. To see changes across many values
+(a site, a person, a week), use [`cap data changes list`](#data-changes).
 
 ### Save input values with comments
 
@@ -2252,13 +2703,182 @@ cap data narrative-values validate <id> --result <approve|reject> [--comments ".
 
 An approval is recorded even when the value stays `Validation In Progress`, for example on a Consensus level that still needs another approver. Each item in `results` then carries `awaitingLevelName`, the level the value still waits for, and `repeatedOwnDecision`, which is `true` when the approval only repeated your own earlier one and so counted nothing new. The single-value text output says the same: `Input value <id> validation status: Validation In Progress. Waiting for the Manager level.` The `--ids` table adds `Awaiting Level` and `Repeat` columns.
 
-`change-requests validate` decides each pending value of the request on its own: the values you can decide now at your level are approved or rejected, and the rest are skipped. A reject needs `--comments`; the CLI refuses it without one. The output summarises what the decision did, for example `Change request <id>: approved 4, moved on 0, rejected 0, skipped 2 (clash 2)`. When you approve at a Consensus level that still needs other approvers, the value stays at that level and the summary adds `recorded <n> (waiting on more approvals)`; its `outcome` is `Recorded`. A value is skipped as `clash` when another pending change request targets the same value, as `no permission` when you can't approve its discipline, and as `already decided` when you already decided it at every level you hold. With `--json`, `decisions` carries each value's `outcome`, `valueStatus` and `awaitingLevelName`, plus the `summary`. When no value could be decided, the command fails with the reason. A request whose values were decided both ways ends as `Partly Approved`.
+`change-requests validate` is described in [Change Requests](#change-requests) below.
 
-The last level's approval writes each value Approved, also into a locked period. `data input-values get` then shows `Status : Approved through CR-<n>` (`approvedByChangeRequestNumber` with `--json`), and `data input-values history` lists the change under the requester with `(change request <n>)` followed by an `Approve` row under the approver. A later capture edit sends the value back to validation as usual.
+### Change Requests
 
-`change-requests get` lists each value after the request's fields: item, period, value, `Status`, `Waiting On` (the level a pending value waits on) and `Last Decision` (outcome, level, decider, date and comment). With `--json`, each input and narrative value carries `validationStatus` (the status number), `awaitingLevelName` and `decisions`. `change-requests list --status` accepts `draft`, `validation-required`, `validation-in-progress`, `approved`, `rejected` and `partly-approved`.
+A change request proposes new input or narrative values (usually on locked periods) that approvers decide value by
+value. The last level's approval writes the value, also into a locked period. Recipes:
+[Raise a Change Request](../recipes/data-management/raise-change-request.md) and
+[Review Approvals](../recipes/data-management/review-approvals.md).
 
-`change-requests list --search <text>` finds requests by CR number (`157` or `CR-0157`), or by text matched, case-insensitively and in part, against input and narrative names and friendly names and the name of the person who raised the request. All-digit text is always a CR number, and a number search replaces `--number`. `--data-interval` is needed only with `--periods`, to match the period names; it is not an interval filter, and without `--periods` the list covers every period and interval. Besides number, status, reason, org node, interval and dates, each row shows `Items` (the inputs and narratives in the request), `Requested By`, `Raised`, `Waiting On` (each level that holds pending values, with how many, for example `Level 1 (2), Level 2 (1)`), `Clashes` (the numbers of other pending requests on the same value; `hidden` means a clashing request outside your access) and `Last Rejection` (level, decider, date and comment, with the item first when the request holds several values). With `--json`, each row also carries `requestedByName`, `raisedAt`, `itemNames`, `valueCount`, `levels`, `clashWith`, `hiddenClash` and `lastRejection`; a field with no value (`note`, `single`, `lastRejection`) is left out, while empty lists such as `levels: []` stay.
+```bash
+cap data change-requests list [--view waiting-on-me|raised-by-me|rejected|all] [--counts] [--status <s>[,<s>]]
+                              [--reason <r>[,<r>]] [--number <n>] [--search "<text>"] [--org-nodes <id>[,<id>]]
+                              [--data-interval <interval> --periods "<name>[,<name>]"] [--skip <n>] [--take <n>] [--json]
+cap data change-requests get <id> [--json]
+cap data change-requests create --file <request.json> [--json]
+cap data change-requests save --file <request.json> [--json]
+cap data change-requests delete <id> [--json]
+cap data change-requests validate <id> --result <approve|reject> [--comments "..."] [--json]
+cap data lookups get change-request-reasons | change-request-status-types | change-request-validation-levels
+```
+
+**Who can do what.** Raising (`create`, `save`) needs Data Capture Manage or Data Validation Manage, plus capture
+permission on every input and narrative at the request's org node. `validate` needs Data Validation Manage and a
+Change Request Approval grant for the value's org node, discipline and level (a parent org node or discipline counts);
+a user with unrestricted change request approval holds every level. `delete` is for the creator or a Data
+Administration Manage holder. You may approve your own request.
+
+**Numbers and ids.** `list` shows the request number (`#`); `get`, `validate` and `delete` take the request id. Find
+the id from the number with `--json`:
+
+```bash
+cap data change-requests list --number 2 --json | jq -r '.rows[0].id'
+```
+
+`create` and `save` print the id (`Created change request with ID: <id>`; with `--json`, `{"success": true, "id": …}`)
+but not the number: read it with `get`.
+
+#### List
+
+- `--view` picks a tab: `waiting-on-me` (values waiting at a level you hold that you have not decided; oldest first),
+  `raised-by-me`, `rejected` or `all` (newest first). Without `--view` the list shows every request you may see, as
+  `all` does but in no set order; use `--view all` for newest first.
+- `--counts` adds one line before the table, from the first page only:
+  `Waiting on me: 1 requests (2 values) · Raised by me: 3`.
+- `--status` takes `draft`, `validation-required`, `validation-in-progress`, `approved`, `rejected` and
+  `partly-approved`, comma-separated. It works without `--view` or with `--view all`; another view refuses it:
+  `Error: --status works with --view all only; 'raised-by-me' already chooses which requests to show. Drop --status or use --view all.`
+- `--reason` takes `late-capture`, `error-in-capture`, `audit` and `other`.
+- `--search <text>` finds requests by CR number (`157` or `CR-0157`), or by text matched, case-insensitively and in
+  part, against input and narrative names and friendly names and the name of the person who raised the request.
+  All-digit text is always a CR number, and a number search replaces `--number`.
+- `--periods` needs `--data-interval`, to match the period names; it is not an interval filter. Without `--periods`
+  the list covers every period and interval.
+- Each row shows the number, status, reason, org node, interval and dates, `Items` (the inputs and narratives),
+  `Requested By`, `Raised`, `Waiting On` (each level holding pending values, with how many, for example
+  `Validator (2)`), `Clashes` (the numbers of other pending requests on the same value; `hidden` means a clashing
+  request outside your access) and `Last Rejection` (level, decider, date and comment, with the item first when the
+  request holds several values).
+- With `--json`: `rows`, `totalCount`, `view` and, with `--counts`, `counts` (`waitingOnMeRequests`,
+  `waitingOnMeValues`, `raisedByMe`). Each row carries `id`, `changeRequestNumber`, `requestedByName`, `raisedAt`,
+  `itemNames`, `valueCount`, `levels`, `clashWith`, `hiddenClash` and `lastRejection`; a field with no value (`note`,
+  `single`, `lastRejection`) is left out, while empty lists such as `levels: []` stay.
+
+#### Get
+
+`get` prints the request's fields, then one row per value: item, period, value, `Status`, `Waiting On` (the level a
+pending value waits on) and `Last Decision`:
+
+```text
+Item                             | Period   | Value  | Status   | Waiting On | Last Decision
+---------------------------------+----------+--------+----------+------------+---------------------------------------------------------
+Hours worked (employees)         | Aug 2026 | 150000 | Rejected | -          | Rejected · Manager · Tester A · 2026-12-03: wrong period
+Near misses reported (employees) | Aug 2026 | 700    | Rejected | -          | Rejected · Manager · Tester A · 2026-12-03: wrong period
+```
+
+The value is the requested one. `get` does not show the value it replaces or who raised the request: use `list` for
+`Requested By`, and `data input-values get` for the current value. With `--json`, each input and narrative value
+carries `validationStatus` (the status number), `awaitingLevelName` and `decisions`.
+
+#### The request file
+
+`create` and `save` read one request as JSON. Take the ids from `cap data lookups get` and the period from
+`cap data time-periods list --data-interval <interval> --json`:
+
+| Field | Value |
+|-------|-------|
+| `id` | leave it out on `create` (it is ignored there); the request's id on `save` |
+| `changeRequestNumber` | `0` for a new request; the number is given on the first save and never changes |
+| `orgNode` | `{ "id": "<org node id>" }`: a site of the organization, not of an org node template |
+| `changeRequestStatus` | `{ "id": 0 }` Draft, or `{ "id": 1 }` to submit for validation. No other status can be saved |
+| `timePeriodType` | `{ "id": <interval> }`: 0 Day, 1 Week, 2 Month, 3 Quarter, 4 Year |
+| `timePeriods` | the periods the request covers: `name`, `timePeriodType`, `startDate`, `endDate` |
+| `changeRequestReason` | `{ "id": <reason> }`: 0 Late Capture, 1 Error in Capture, 2 Audit, 3 Other |
+| `otherReason` | required when the reason is Other |
+| `note` | optional, up to 2,000 characters, for the approvers |
+| `statusChanges` | `[]` for a new request (see below) |
+| `inputs` | `[{ "input": { "id": "<input id>" }, "values": [{ "timePeriod": {…}, "value": <number> }] }]` |
+| `narratives` | `[]`, or one item per narrative: `{"narrative": {"id": "<narrative-id>"}, "values": [{"timePeriod": {…}, "translations": [{"languageId": "<language-id>", "content": "<new text>"}]}]}` |
+
+The status numbers, also used in `validationStatus`: 0 Draft, 1 Validation Required, 2 Rejected, 3 Approved,
+4 Validation In Progress, 5 Partly Approved.
+
+- A submitted request needs at least one value: `Add at least one value before submitting the change request.`
+- Any value can be requested, locked or not. The app offers a change request only on a locked value.
+- `attachments` on an input or a narrative value: leave it out (or `null`) to keep the files, or send a list to
+  replace them.
+- **Status changes.** `statusChanges` may hold only Draft and Validation Required entries, and an entry left out of
+  it is deleted from the request's history. Send `[]` on a new request, and send back what `get --json` returned when
+  you submit a draft with `save`.
+
+#### Create, submit and retry
+
+- `create` always makes a new request: it ignores the `id` in the file. Running it again, or retrying it after a
+  timeout, makes a second request. Check `list --view raised-by-me` before retrying, and delete the extra draft.
+- To submit a draft, save it with `"changeRequestStatus": { "id": 1 }`. Saving it again changes nothing while it is
+  Validation Required; once a level has decided a value, the save is refused.
+- A submitted request cannot go back to Draft. A rejected request saved back as `get` returned it is refused
+  (`A change request can only be saved as a draft or submitted for validation.`), because its `statusChanges` hold
+  decisions. Saving it with those entries removed and `changeRequestStatus` 0 reopens it as a Draft and
+  deletes its history and earlier decisions. Raise a new request with the corrected values instead, so the rejection stays on record.
+- Only the person who raised a request, or a Data Administration Manage holder, can change it
+  (`HTTP 403 Only the person who created this change request, or a data administrator, can change it.`).
+
+#### Validate
+
+`validate` decides each pending value of the request on its own: the values you can decide now, at the highest open
+level you hold, are approved or rejected, and the rest are skipped. A reject needs `--comments`
+(`Error: A comment is required to reject. Pass --comments.`). The output sums up what the decision did:
+
+```text
+Change request <id>: approved 2, moved on 0, rejected 0, skipped 0.
+```
+
+A higher level may decide a value that still waits at a lower level: the decision closes the lower levels. So an
+approver who holds only a higher level can `validate` a request that their `waiting-on-me` list does not show yet;
+that list shows a value only once it reaches their level.
+
+| Count | Meaning |
+|-------|---------|
+| approved | passed the last level: the value is written, also into a locked period |
+| moved on | approved at your level; the value now waits at the next level |
+| recorded | approved at a Consensus level that still needs other approvers; the summary adds `recorded <n> (waiting on more approvals)` |
+| rejected | rejected; nothing is written |
+| skipped | not decided, with the reason: `clash`, `no permission`, `already decided`, `not pending` or `not found` |
+
+- With `--json`, `decisions.items` carries each value's `outcome`, `valueStatus` and `awaitingLevelName`, and
+  `decisions.summary` the counts.
+- When nothing could be decided, the command fails with the reason:
+
+| Message | When |
+|---------|------|
+| `This change request has not been submitted for approval.` | The request is still a draft |
+| `This change request has already been <status>.` | It is already approved, partly approved or rejected |
+| `Another change request is waiting on the same values. …` | Approving, and every value you could decide clashes |
+| `You have already validated this change request at all levels you are authorized for.` | You decided it at every level you hold |
+| `HTTP 403 You do not have permission to approve the values in this change request. …` | You hold no open level for its values |
+| `This change request has no values waiting for a decision.` | Nothing in it is pending |
+
+- **Clash.** Only one value can be applied per cell. While another request has a value waiting on the same input or
+  narrative, org node and period, an approve skips it (the command fails, as above, when every value clashes). Reject
+  the other request first, then approve.
+- The CLI decides a whole request. Deciding single values, or a scope across requests in one action, is done in the
+  app (Edit Change Request and the Change Request Approval sheet).
+- A request whose values were decided both ways ends as `Partly Approved`.
+- After the last approval, `data input-values get` shows `Status : Approved through CR-<n>`
+  (`approvedByChangeRequestNumber` with `--json`), and `data input-values history` lists the change under the
+  requester with `(change request <n>)`, then `Approved through change request <n>` under the approver. A later
+  capture edit sends the value back to validation as usual.
+
+#### Delete
+
+`delete` removes a draft or a request with no approved value. It is refused once any value is approved
+(`HTTP 400 An approved change request cannot be deleted.`), for an Approved or Partly Approved request alike. Only
+the creator or a Data Administration Manage holder may delete
+(`HTTP 403 Only the person who created a change request, or a data administrator, can delete it.`). To withdraw a submitted request before any value is
+approved, delete it.
 
 ### Bulk Validation
 
@@ -2291,13 +2911,35 @@ cap data bulk-validation validate \
   - If you leave one of the two flags out, every org node (or discipline) in the template is included.
   - You must pass at least one of `--org-nodes` and `--discipline-nodes`.
 - **Interval:** `--data-interval` is an exact filter. A monthly scope never touches quarterly or annual values.
-- **Overwrites:** any earlier decision you made on a value in scope is replaced.
+- **Who can run it:** Data Validation Manage or Data Capture Manage, but only values you hold a data validation
+  grant (or the unrestricted validation scope) for are scanned and decided. Each value is decided at the highest
+  level you hold for its org node and discipline that you haven't decided yet, else your highest level; with the
+  unrestricted scope, at the level you already decided at, else the highest.
+- **Overwrites:** an earlier decision you made at the level you decide at is replaced. With the unrestricted
+  validation scope, any earlier decision of yours on an input value is replaced.
+- **Values not waiting for you:** values another validator already decided, values waiting at another level and
+  auto-approved values are not skipped. Your decision is recorded at your level: on a First Wins level where someone
+  already decided, the first decision stands, and a level someone rejected keeps the value Rejected. Where your level
+  has no decision yet (it counted as done because a higher level approved, or the value was auto-approved), your
+  decision counts: a reject makes an approved value Rejected. Each counts as `succeeded`. Narrow the scope to decide
+  only what waits for you.
 - **Rejects:** `--result reject` needs `--comments` with the reason. The capturer sees it, and the CLI and the API refuse a reject without one.
-- **Skipped values:** values you can't validate, and values that don't require validation, are skipped and counted.
+- **Skipped values:** `noPermission` counts values whose input or narrative doesn't apply at that org node, and
+  narratives on an org node and a discipline you each validate, but not as that pair. `notRequired` counts values that
+  don't require validation. Data without a data validation grant isn't scanned or counted.
+- **One org node without a site level:** when the template's grouping has no site level, the validation grid shows
+  one org node, and the run decides that org node only.
 - **Locked values:** these are still validated.
 - **Files:** `preview` counts the values to be decided that carry supporting files (`withAttachments` in `--json`, the `With files` column in the table). A bulk decision opens none of them, so review those values first.
-- **Limit:** one run decides at most 20,000 values. `preview` reports when a scope is over the limit.
+- **Comments:** up to 1,000 characters (a single-value `validate` allows 2,000).
+- **Limit:** one run decides at most 20,000 values. `preview` reports when a scope is over the limit, and `validate`
+  over the limit fails with `ScopeTooLarge` and the count, writing nothing.
+- **One save:** the run is saved in one transaction; an error saves nothing. `failed` counts values deleted, made not
+  applicable, or no longer yours to decide between the run's check and its save; the rest are saved.
 - **Results:** `validate` prints the four counts per kind. It does not send cell ids, and `--json` includes an empty `results` list on each kind.
+- **Not available from the CLI:** the app's All sites option and grouping choice.
+
+See the [bulk validation recipe](../recipes/data-management/bulk-validate-data.md).
 
 ### Narrative Workflow
 
@@ -2316,6 +2958,10 @@ cap data narrative-values history <value-id> --json
 cap data narrative-values use-ai-version <value-id> --json
 ```
 
+There is no draft: `save` stores captured text, and rejected text goes back through a corrected `save`, not `submit`.
+`attachments` on a narrative value works as on an input value: leave it out to keep the files, a list replaces them.
+Status rules and the full walkthrough: [Capture Narrative Text](../recipes/data-management/capture-narrative-text.md).
+
 On a summary narrative, `get` shows `isAiGenerated` (the AI wrote the text and
 nobody has approved it yet) and `aiNewVersion` (the AI's newer text by language,
 kept because a person changed the value). `use-ai-version` replaces the text
@@ -2328,16 +2974,8 @@ To clear a narrative value, save its business key with `"text": ""`. Leaving
 deleted and listed in `deletedNarrativeValueIds`. See
 [Clear a Narrative Value](./model-building.md#clear-a-narrative-value).
 
-For locked periods, apply the data lock first, then use the unified change
-request workflow. Change requests can carry narrative edits in the same
-contract surface as input edits:
-
-```bash
-cap data data-lock lock --data-interval quarter --periods "Q1 FY 25" --org-nodes <id> --discipline-nodes <id> --description "Close narrative capture" --json
-cap data change-requests create --file change-request.json --json
-cap data change-requests validate <request-id> --result approve --comments "Approved" --json
-cap data data-lock unlock --data-interval quarter --periods "Q1 FY 25" --org-nodes <id> --discipline-nodes <id> --description "Reopen narrative capture" --json
-```
+A locked narrative value is changed through a change request, as a locked input is: the request file's
+`narratives` list takes the new text next to `inputs`. See [Change Requests](#change-requests).
 
 Narrative names must be unique per tenant per language (trimmed,
 case-insensitive, including auto-created translation stubs) and cannot contain
@@ -2347,7 +2985,7 @@ same name also fail cleanly. `model narratives create`/`save` return 400 with
 field errors for a name another narrative has (`NameNotUnique`), a missing
 field, braces, a discipline, framework node, attribute value or site the
 workspace doesn't have, a friendly name over 250 characters, a name, friendly name,
-reference, feed or prompt name with `<`, `>`, a tab or a line break, a data feed rule,
+reference, feed or prompt name with `<`, `>`, `;`, a tab or a line break, a data feed rule,
 an AI prompt or AI summary rule, or an unusable metric link (`name`,
 `friendlyName`, `reference`, `discipline`, `frameworkNodes`, `attributeValues`,
 `captureInterval`, `orgRollUpMethod`, `finerPeriodMethod`,
@@ -2434,31 +3072,69 @@ cap data data-lock unlock \
 ```
 
 Use `--periods "<start>,<end>"` for a continuous range, or use
-`--start-period` and `--end-period`. At least one `--org-nodes` or
-`--discipline-nodes` value is required; narrative lock tests must pass both.
+`--start-period` and `--end-period`; both ends use `--data-interval`.
+
+- `--description` is required; it shows on every locked value and in its history.
+- Pass at least one `--org-nodes` or `--discipline-nodes` id. A side you leave
+  out means every site or every discipline.
+- An id includes everything under it at the time of the lock; a site added
+  under it later is not covered.
+- Only sites of the main org structure can be locked; a site from an org node
+  template is refused with "Data locks apply to the canonical org structure;
+  an org node is not part of it."
+- A lock covers input and narrative values, empty cells included, in every
+  period that **starts** in the range, at every interval: a year lock closes
+  its months, and a month lock also closes the quarter and year that start in
+  that month. Unlocking that quarter or year reopens the month too.
+- The newest lock or unlock over a value decides. `data input-values list`
+  and `data narrative-values list` show `isLocked`. `input-values list --json`
+  also gives each cell's `lockOperationId` and the `lockOperations` lookup
+  (the lock's description, who and when). Each value's `history` lists its
+  locks and unlocks. There is no command that lists lock operations.
+- Requires the data administration permission (Data Administrator role).
+
+Walkthrough: [Close a Reporting Period](../recipes/data-management/close-reporting-period.md).
 
 ### Notification Templates
 
 ```bash
 cap notifications templates list [--limit N] [--offset N] [--json]
 cap notifications templates get <id> [--json]
+cap notifications templates create [-f|--file template.json] [--json]
+cap notifications templates save [-f|--file template.json] [--json]
+cap notifications templates delete <id> [--json]
+cap notifications templates download-excel [-o|--output <file>] [--json]
+cap notifications templates upload-excel <file.xlsx> [--json]
 cap notifications templates tokens [-t|--type <type>] [-e|--event <event>] [--json]
 cap notifications templates lint (-f|--file template.json | -i|--id <guid>) [--json]
 ```
 
-Every template is **Written for** one thing: one event, or its notification
-type's digest, which scheduled rules send. The values are:
+`create` and `save` read the template JSON from `--file` or stdin; `create`
+clears the `id`, so every run makes a new template. `download-excel` writes
+`NotificationTemplates.xlsx` by default. `upload-excel` matches rows by name:
+an existing name updates that template and a new name creates one. A
+workbook with no Written for column keeps each template's stored value; a new
+name without the column is created as its type's digest.
+
+Every template is **Written for** one thing: one event, that event's summary
+(sent by an event rule set to send as a summary), or its notification type's
+digest, which scheduled rules send. The values are:
 
 | Notification type | Written for |
 |-------------------|-------------|
-| `DataCapture` | Pending capture digest, Input Value Captured, Data Lock Applied |
-| `Validation` | Pending validation digest, Validation Completed |
-| `ChangeRequest` | Pending change requests digest, Change Request Validated, Change Request Awaiting Decision |
+| `DataCapture` | Pending capture digest, Input Value Captured, Input value captured summary, Data Lock Applied, Data lock applied summary |
+| `Validation` | Pending validation digest, Validation Completed, Validation completed summary |
+| `ChangeRequest` | Pending change requests digest, Change Request Validated, Change request decided summary, Change Request Awaiting Decision, Change request awaiting decision summary |
 | `DataFeedChanges` | Data feed changes digest |
 | `AiProvider` | AI Key Failing, AI Key Recovered (no digest) |
 
-In JSON a digest has a null `eventType`; an event template names its event,
-for example `"eventType": {"id": 3, "name": "Input Value Captured"}`.
+In JSON a digest has a null `eventType`; an event or summary template names
+its event, for example `"eventType": {"id": 3, "name": "Input Value Captured"}`.
+The ids are 1 Change Request Awaiting Decision, 2 Change Request Validated,
+3 Input Value Captured, 4 Validation Completed, 5 Data Lock Applied, 6 AI Key
+Failing, 7 AI Key Recovered, and the summaries 8 Input Value Captured Summary,
+9 Validation Completed Summary, 10 Change Request Validated Summary, 11 Data
+Lock Applied Summary and 12 Change Request Awaiting Decision Summary.
 
 `list` shows the columns ID, Name, Type, **Written for**, **Used by** (`Not
 used`, `1 rule` or `N rules`) and **Available to rules** (`yes`/`no`). Each
@@ -2475,6 +3151,12 @@ While any rule uses a template, what it is written for (its
 code `ContentInUse` and names the rules. Point the rules at another template
 first, or create a new template.
 
+`delete` is refused while any rule sends the template: nothing is deleted, the
+API answers `409`, and the CLI prints each rule under `uses:`. Point those
+rules at another template, then delete again. A deleted built-in template
+comes back the next time the API starts; to stop offering it, set `isActive`
+to `false` instead.
+
 #### List the tokens
 
 `tokens` lists each Written for value with a one-line hint and the tokens
@@ -2484,8 +3166,10 @@ the subject cannot use. Filter with `-t`/`--type` (`DataCapture`,
 `Validation`, `ChangeRequest`, `DataFeedChanges`, `AiProvider`) and
 `-e`/`--event` (`InputValueCaptured`, `DataLockApplied`, `ValidationCompleted`,
 `ChangeRequestValidated`, `ChangeRequestAwaitingDecision`, `AiKeyFailing`,
-`AiKeyRecovered`). A type alone
-returns its digest and its events; there is no digest-only filter. `--json`
+`AiKeyRecovered`, or a summary: `InputValueCapturedSummary`,
+`ValidationCompletedSummary`, `ChangeRequestValidatedSummary`,
+`DataLockAppliedSummary`, `ChangeRequestAwaitingDecisionSummary`). A type alone
+returns its digest, its events and their summaries; there is no digest-only filter. `--json`
 prints the API result: `{ "contents": [{ notificationType, eventType,
 writtenFor, hint, tokens: [{ key, group, description, sample, bodyOnly }] }] }`.
 `group` is `RecipientAndWorkspace`, `ThisDigest`, `ThisEvent` or
@@ -2529,7 +3213,8 @@ unchanged: `{ "errors": [...], "warnings": [...], "notes": [...] }`. It needs
 | `ContentNotForType` | The event is not one this notification type offers |
 | `AiNeedsEvent` | An AI Provider template without an event |
 | `ContentInUse` | `notificationType` or `eventType` changed while rules use the template |
-| `Required`, `TooLong` | Name, subject or body empty, or longer than 250, 500 or 8000 characters |
+| `Required`, `TooLong` | Name, subject, body, notification type or language empty, or name, subject or body longer than 250, 500 or 8000 characters |
+| `NameHasUnsafeCharacters` | The name contains `<`, `>`, `;`, a tab or a line break |
 | `DuplicateName` | Another template has the name |
 
 A token issue is an error only when the draft changes that text or what the
@@ -2541,18 +3226,137 @@ missing or too long, or the name is taken.
 `create` and `save` do not lint first; the server runs the same checks on
 save. A refused save answers HTTP 400 with the field-keyed body
 `{ "errors": { "eventType": ["..."], "body": ["..."] } }`, and the CLI lists
-each field's messages under `errors`. Up to version 0.4.121 a refused template
-save answered `{ "error": "..." }` instead. The Excel upload runs the same
+each field's messages under `errors`. The Excel upload runs the same
 checks per row: errors leave the row out, warnings are reported.
 
-The web editor's live preview (`POST Notifications/Templates/Preview`)
-renders a draft with sample values. The CLI has no preview command.
+The web editor's live preview renders a draft with sample values. The CLI
+has no preview command.
 
 ### Notification Rules
 
 ```bash
+cap notifications rules list [-l|--limit N] [-o|--offset N] [--json]
+cap notifications rules get <id> [--json]
+cap notifications rules create [-f|--file rule.json] [--json]
+cap notifications rules save [-f|--file rule.json] [--json]
 cap notifications rules lint (-f|--file rule.json | -i|--id <guid>) [--json]
+cap notifications rules delete <id> [--json]
+cap notifications rules download-excel [-o|--output NotificationRules.xlsx] [--json]
+cap notifications rules upload-excel rules.xlsx [--json]
+cap notifications rules runs <id> [-l|--limit N] [-o|--offset N] [--json]
+cap notifications rules recipients <id> [--json]
 ```
+
+A notification rule sends one notification template: on a schedule
+(**Scheduled**), or when something happens (**Event Driven**). It names who
+can get it by its org node and discipline, and the template's notification
+type decides which of those people. Recipe:
+[Set Up a Notification Rule](../recipes/configuration/set-up-notification-rule.md).
+
+| Command | What it does | Needs |
+|---------|--------------|-------|
+| `list` | ID, Name, Trigger, Send (event rules only), Active, Schedule and Next Fire (UTC). `--json` rows are flat: `triggerType`, `priority` and `timePeriodType` are names, with `schedule` in words, `templateName`, `orgNodeName`, `disciplineNodeName`, `lastEvaluationResult` and `lastSkipReason` (a code) | `MasterData.View` |
+| `get` | Every field of one rule. `--json` returns `{ tenant, notificationRule }`; the options are `{id, name}` objects | `MasterData.View` |
+| `create` | Makes a new rule from JSON on stdin or `--file`. Any `id` in the input is ignored. Prints `Created notification rule with ID: <id>` (`--json`: `{ success, id }`) | `MasterData.Manage` |
+| `save` | Updates the rule with the input's `id`; an input without one is refused before it is sent | `MasterData.Manage` |
+| `lint` | Checks a rule without saving it (below) | `MasterData.View` |
+| `delete` | Deletes the rule. Nothing blocks it; the delivery log keeps its sends (with no rule name) | `MasterData.Delete` |
+| `download-excel` | Every rule in a workbook (below) | `MasterData.View` |
+| `upload-excel` | Creates and updates rules from a workbook (below) | `MasterData.Manage` |
+| `runs` | Each time the rule was evaluated (below) | `MasterData.View` |
+| `recipients` | Who the rule reaches (below) | `MasterData.View`; names and emails need `MasterData.Manage` |
+
+`create`, `save` and `lint --file` accept a bare rule object or the output of
+`get --json` as is (the `notificationRule` wrapper is unwrapped). Edit the fields inside
+`notificationRule`, or take it out first with `jq '.notificationRule'`: a field set beside the wrapper is ignored. `create`
+and `save` do not lint first: the server runs the same checks as `lint` and
+refuses the save with every issue at once, as `field: message` lines.
+
+#### Rule JSON
+
+| Field | Value |
+|-------|-------|
+| `name` | Required, at most 250 characters, no `<`, `>`, `;`, tabs or line breaks, and not another rule's name (ignoring case) |
+| `description` | Optional |
+| `triggerType` | `{"id": 1}` Scheduled or `{"id": 2}` Event Driven. Id 3 (Both) is retired and refused |
+| `template` | `{"id": "<template id>"}` from `cap notifications templates list --json`. A Scheduled rule needs a digest template (null `eventType`); an Event Driven rule needs one written for its event, or for that event's summary when it sends a summary |
+| `priority` | **Send**: `{"id": 0}` Each time or `{"id": 1}` Summary. Required on every rule; a Scheduled rule is always saved as Each time. Only an Event Driven rule's Send matters: each time mails every event within about a minute, a summary mails each recipient the events since the previous send, on the rule's schedule |
+| `channel` | `{"id": 1}` Email. Slack (2), Teams (3), WhatsApp (4) and In-App (5) save, but they are not delivered: every send fails in the delivery log with `Channel ... is not yet implemented` |
+| `cronExpression` | A schedule as cron: 5 fields (minute hour day-of-month month day-of-week, `1` = Monday), for example `"0 8 * * 1"` for Mondays at 08:00. A 6- or 7-field Quartz expression is also accepted |
+| `timePeriodType`, `periodEndOffsetDays`, `fireTime` | A schedule from period ends instead of cron: `{"id": 2}` Month, `{"id": 3}` Quarter or `{"id": 4}` Year (quarters and years follow the tenant's fiscal year), signed days from the period's last day (-31 to 31, no repeats, for example `[-3, 0]`), and the local time `"HH:mm"` |
+| `timeZoneId` | The schedule's time zone, for example `"Africa/Johannesburg"`. Required with a schedule |
+| `orgNode`, `disciplineNode` | `{"id": "<id>"}`, both optional. Left out, the rule covers the whole workspace. A scheduled reminder checks only its own site and discipline, not the ones below them. An event rule covers its site and the sites below it, but only its own discipline. A Data Feed Changes rule covers the sites and disciplines below its own. AI key rules take neither |
+| `isActive` | `true` to send. **Left out, it saves as `false`** (inactive, a `RuleInactive` warning); in Excel a blank Is Active means yes |
+| `notifyReplacedValueSavers` | Data Feed Changes rules: also mail the person whose captured value a feed replaced. Left out, `true` |
+| `translations` | The rule's name in other languages, `[{ languageId, name, description }]`. `name` and `description` at the root are your own language's. A save replaces the whole list, so a rule saved without it loses its other-language names; save from `get --json` to keep them |
+
+A schedule is either `cronExpression` or the three period-end fields, never
+both. A Scheduled rule and an Event Driven rule that sends a summary need a
+schedule; an Event Driven rule that sends each time has none. A Data Feed
+Changes rule and a summary must send at least every 120 days.
+
+Every reference is read by its `id`; a `name` is only there for people
+reading the file. `template`, `orgNode` and `disciplineNode` are looked up by
+id only, so a name without an id is not found (`TemplateNotFound` for a
+template). An option object without an `id` reads as id 0: a `priority`
+then saves as Each time, and a `triggerType` or `channel` is refused as
+`Required`.
+
+Scheduled reminder (Data Capture digest), sent three days before and on each
+month end at 09:00:
+
+```json
+{
+  "name": "Month-end capture reminder",
+  "description": "Reminds capturers three days before month end and on the day.",
+  "triggerType": { "id": 1, "name": "Scheduled" },
+  "timePeriodType": { "id": 2, "name": "Month" },
+  "periodEndOffsetDays": [-3, 0],
+  "fireTime": "09:00",
+  "timeZoneId": "Africa/Johannesburg",
+  "template": { "id": "<id of the Data Capture Reminder template>", "name": "Data Capture Reminder" },
+  "channel": { "id": 1, "name": "Email" },
+  "priority": { "id": 0, "name": "Each time" },
+  "isActive": true
+}
+```
+
+- `triggerType` 1 with a digest template (`Data Capture Reminder` has a null
+  `eventType`). Each send mails each person in scope with pending capture work
+  one email listing the capture templates to open.
+- `timePeriodType`, `periodEndOffsetDays` and `fireTime` are the schedule, so
+  there is no `cronExpression`. A reminder after period end (a positive
+  offset) still chases the period that just ended.
+- `priority` is required although a Scheduled rule always sends each time.
+- No `orgNode` or `disciplineNode`: the whole workspace.
+
+Event rule that sends a weekly summary of captured values for one site:
+
+```json
+{
+  "name": "Weekly captured values, Plant A",
+  "triggerType": { "id": 2, "name": "Event Driven" },
+  "priority": { "id": 1, "name": "Summary" },
+  "cronExpression": "0 8 * * 1",
+  "timeZoneId": "Africa/Johannesburg",
+  "template": { "id": "<id of the Input Value Captured Summary template>", "name": "Input Value Captured Summary" },
+  "channel": { "id": 1, "name": "Email" },
+  "orgNode": { "id": "<org node id of Plant A>" },
+  "isActive": true
+}
+```
+
+- `triggerType` 2 with `priority` 1 (Summary) needs a template written for
+  the event's summary; with `priority` 0 it would need the `Input Value
+  Captured` template and no schedule.
+- `cronExpression` and `timeZoneId` set when the summary goes: Mondays at
+  08:00. Events are kept 120 days, so sends may be at most 120 days apart.
+- `orgNode`: values captured at Plant A and the sites below it.
+
+Replace the placeholders with real ids (the recipe shows how), then run
+`lint` on the file: it exits `0` when `create` would accept it.
+
+#### Lint a notification rule
 
 `lint` checks a rule without saving it, as the web rule editor does. Give
 exactly one of `--file` (the same payload as `save`, or the output of
@@ -2571,6 +3375,7 @@ while the When section has an error; a summary rule lists its next sends. It nee
 | Code | Meaning |
 |------|---------|
 | `Required`, `TooLong`, `DuplicateName` | A name, trigger type, template, channel or Send (`priority`) is missing, a name is longer than 250 characters, or another rule has the name |
+| `NameHasUnsafeCharacters` | The name, or another language's name (on `translations`), contains `<`, `>`, `;`, a tab or a line break |
 | `TriggerBothRetired` | Trigger type Both is retired; use Scheduled |
 | `TemplateNotFound` | The template does not exist |
 | `TemplateNeedsEvent`, `TemplateNeedsSummary`, `TemplateNeedsDigest` | An Event Driven rule that sends each time needs an event template, one that sends a summary needs that event's summary template; a Scheduled rule needs a digest |
@@ -2584,6 +3389,44 @@ while the When section has an error; a summary rule lists its next sends. It nee
 | `PeriodTypeRequired`, `FireTimeRequired`, `FireTimeNeedsOffsets` | Offsets need Month, Quarter or Year and a `fireTime` (`HH:mm`); a `fireTime` without offsets is refused |
 | `TimeZoneRequired`, `TimeZoneInvalid` | A scheduled rule or a summary needs a valid `timeZoneId` |
 | `DataFeedChangesGap` | A Data Feed Changes rule must send at least every 120 days |
+| `OffsetFormat` | `upload-excel` only: a Period End Offsets cell is not whole days separated by commas (for example `-5, -3, 0`) |
+
+#### Download and upload rules in Excel
+
+`download-excel` writes every rule to `NotificationRules.xlsx` (or `-o`),
+one row per rule, names in your language. `upload-excel` takes the file with
+`-f`. The columns:
+
+| Column | Value |
+|--------|-------|
+| Name | The rule's name in your language; required |
+| Description | Optional |
+| Trigger Type | `Scheduled` or `Event Driven` |
+| Cron Expression | As `cronExpression` |
+| Time Zone | As `timeZoneId` |
+| Period Type | `Month`, `Quarter` or `Year` |
+| Period End Offsets | Whole days separated by commas, for example `-3, 0` |
+| Fire Time | `HH:mm`, or a time typed into the cell |
+| Template Name | The template's name in your language; the template must exist first |
+| Channel | `Email` |
+| Send | `Each time` or `Summary`; blank is Each time |
+| Is Active | `Yes` or `No`; blank is Yes |
+| Tell People Whose Value Was Replaced | `Yes` or `No` (Data Feed Changes rules) |
+| Discipline | Full path; blank for none |
+| Org Node | Full path; blank for none |
+
+Upload matches each row to a rule **by name**: a row whose Name is exactly an
+existing rule's name in your language (the match is case-sensitive) updates
+that rule, and a row with a new name creates one. A name that differs from
+an existing rule's only in case is refused with `DuplicateName`. The rule's names in other
+languages are kept. When two rows have the same name (ignoring case), the first
+saves and the later one is refused with `DuplicateName`. Each row is checked as `lint` checks a rule: a row
+with errors is reported on its column and left out, and the other rows save.
+A workbook without the Period Type, Period End Offsets, Fire Time,
+Discipline, Org Node or Tell People Whose Value Was Replaced columns keeps
+those stored values (a row with a Cron Expression replaces the stored
+offsets and fire time); where the column is there, a blank Discipline or Org
+Node cell clears it.
 
 #### A rule's runs
 
@@ -2592,10 +3435,12 @@ cap notifications rules runs <rule-id> [--limit N] [--offset N] [--json]
 ```
 
 Lists each time the rule was evaluated, newest first, as the web rule editor's
-run history shows it: `evaluatedAt` (UTC), `evaluationSource` (Scheduled or
-Event Driven), `result` (Dispatched, Skipped or Error), `skipReason`,
-`evaluationKey` (the period or event the run was about), `recipientCount` and
-`dispatchedCount`. For a scheduled reminder, `recipientCount` is the people
+run history shows it: `id`, `evaluatedAt` (UTC), `evaluationSource`
+(`{"id": 1, "name": "Scheduled"}` or `{"id": 2, "name": "Event Driven"}`),
+`result` (`{id, name}`: 1 Dispatched, 2 Skipped, 3 Error), `skipReason` (a
+code, see below), `evaluationKey` (the period or event the run was about),
+`recipientCount` and `dispatchedCount`. The text output shows the names and
+the skip reason code. For a scheduled reminder, `recipientCount` is the people
 with pending work they can act on (when nobody has any, the run is Skipped
 with `EMPTY_TABLE_RENDERINGS` and the count is everyone in scope: for Data
 Capture everyone the rule reaches, for Validation and Change Request only the
@@ -2606,6 +3451,34 @@ was left out or why. To see who a run emailed, read the delivery log for the
 rule around the run's time. `--json`
 returns `{ tenant, ruleId, data: [...], pagination }`. It needs
 `MasterData.View`.
+
+The CLI prints the skip reason as a code; the web rule editor's Runs list
+and the rule list show the label:
+
+| Code | Label in the web app | Raised by |
+|------|----------------------|-----------|
+| `NO_INPUTS_REQUIRE_CAPTURE` | No inputs require data capture | Data Capture reminder |
+| `ALL_DATA_CAPTURED` | All data already captured | Data Capture reminder |
+| `PERIOD_BEFORE_MODEL_START` | Period before model start date | Data Capture reminder |
+| `NO_METRICS_REQUIRE_VALIDATION` | No metrics require validation | Validation reminder |
+| `NO_PENDING_VALIDATION_DATA` | No pending validation data | Validation reminder |
+| `NO_INPUTS_IN_SCOPE` | No inputs in scope | Change Request reminder |
+| `NO_PENDING_CHANGE_REQUESTS` | No pending change requests | Change Request reminder |
+| `CIRCUIT_BREAKER_TRIPPED` | Circuit breaker tripped | Scheduler: the rule failed too many times in a row |
+| `NO_PENDING_VALIDATION_LEVELS` | No pending validation levels | Scheduler |
+| `NO_RECIPIENTS` | No recipients matched | Any rule: nobody is granted on the rule's site and discipline |
+| `EMPTY_TABLE_RENDERINGS` | Empty table renderings | Scheduler: nobody in scope has pending work they can act on |
+| `DIGEST_TABLE_SCHEDULED_ONLY` | Message has a table only a scheduled rule can fill | Event rule that sends each time |
+| `ALL_ITEMS_SKIPPED` | All items skipped | Any rule: nothing was left to send, for example everyone already had this send or no event fell in the rule's scope |
+| `TEMPLATE_NOT_FOUND` | Template not found | Sending |
+| `TEMPLATE_NO_TRANSLATIONS` | Message template has no text | Sending |
+| `NO_EVALUATOR_REGISTERED` | No evaluator registered | Error |
+| `NULL_TEMPLATE` | Template not found | Error when the rule's template is missing; Sending (a skipped run) when it went missing just before the send |
+| `EVALUATION_EXCEPTION` | Evaluation error | Error |
+| `PUBLISH_PARTIAL_FAILURE` | Some mails could not be queued | Error |
+| `EVENT_TOO_OLD` | Event older than 24 hours, not sent | Event rule that sends each time |
+| `EVENT_UNREADABLE` | Event could not be read | Event rule |
+| `NO_ROWS_FOR_RECIPIENT` | No recipient may see any of these events | Event rule |
 
 #### Who a rule reaches
 
@@ -2629,12 +3502,22 @@ Manage) instead. This is who **can** receive the rule, not who a run emails:
   at the time, so the list can be longer than any one run's.
 - An inactive rule mails nobody. The text output then says
   `Rule: <name> (inactive: it sends nothing)`, and the JSON has `isActive`.
+- A "change request awaiting decision" rule (each time or as a summary) mails
+  each change request only to the people who can decide its waiting values:
+  the holders of their approval level for their site and discipline, never the
+  requester or the person who acted. Approvers granted only on a site below
+  the rule's site are told too, so they are not in the list. The text output
+  prints this note above the list, and the JSON has `ownersOnly: true`
+  (`false` for every other rule). When nobody is granted on the rule's own
+  site and discipline, it prints the note and
+  `Nobody is granted on this rule's own site and discipline.` instead of
+  `The rule reaches nobody.`, because approvers on sites below are still mailed.
 
 With `MasterData.View` you get only the count. Names and emails need
 `MasterData.Manage`; without it the text output prints
 `The rule reaches N people. Names and emails need MasterData.Manage.` and the
 JSON has `count` with an empty `recipients`. `--json` returns
-`{ tenant, ruleId, ruleName, isActive, count, recipients: [...] }`.
+`{ tenant, ruleId, ruleName, isActive, count, ownersOnly, recipients: [...] }`.
 
 ### Notification Delivery Log
 
@@ -2644,10 +3527,12 @@ cap notifications delivery-log list [-r|--rule <guid>] [--since yyyy-MM-dd] [--u
 ```
 
 Lists every notification the tenant has sent or tried to send, newest first, as
-the web Delivery Log shows it: `createdAt` and `sentAt` (UTC), `ruleId` and
+the web Delivery Log shows it: `id`, `createdAt` and `sentAt` (UTC), `ruleId` and
 `ruleName` (null for a deleted rule), `recipientName`, `recipientEmail`,
 `subject`, `status` (Pending, Processing, Sent or Failed), `notificationType`
-(for example `Data Capture`), `channel` and `errorMessage`.
+(for example `Data Capture`) and `errorMessage`. A failed send is not retried,
+and the log is never cleaned up; an email whose template still had an unfilled
+`{{token}}` is recorded as Failed without being sent.
 
 - `--rule` is filtered by the server.
 - `--since` and `--until` are UTC dates, both inclusive.
@@ -2694,10 +3579,11 @@ their headers name; without one saved they are in UTC.
 To check a scheduled rule's send without the browser:
 
 ```bash
-cap notifications rules get <rule-id> --json          # lastFiredAt, lastEvaluationResult
-cap notifications rules runs <rule-id> --limit 5      # people with pending work vs emails queued
+cap notifications rules get <rule-id> --json          # isActive, nextFireAt, lastFiredAt, lastEvaluationResult
+cap notifications rules lint --id <rule-id> --json    # what is wrong with it, and its next five sends
+cap notifications rules runs <rule-id> --limit 5      # people with pending work vs emails queued, skip reason
 cap notifications delivery-log list --rule <rule-id> --since 2026-11-14 --json   # who it emailed
-cap notifications rules recipients <rule-id>          # who it could have emailed
+cap notifications rules recipients <rule-id>          # who is granted on its site and discipline
 cap security users get someone@example.com            # one person's grants and "Authorize all" scopes
 ```
 
@@ -2705,18 +3591,103 @@ cap security users get someone@example.com            # one person's grants and 
 
 ```bash
 cap security users get <user-id-or-email> [--json]
+cap security users download-excel [-o <path>] [--json]
+cap security users upload-excel <path> [--json]
 ```
 
-Shows one user in the current tenant as the web user editor does: roles, the
+Users are people in the current tenant. The sign-in service (Identity) owns each person, their tenants and their roles;
+Capstone adds data permissions and template access. The CLI reads users and loads them in bulk from Excel. It has no
+single-user save or remove: use the web app (**Security → Users**) or the workbook. Step by step:
+[Manage users](../recipes/configuration/manage-users.md).
+
+`get` shows one user in the current tenant as the web user editor does: roles, the
 capture, report, dashboard and org node templates selected for them, the
 number of their own data permissions in this tenant, and the nine **Authorize all** scopes. Each scope
 has its `code` (for example `nxgn.capstone.templates.capture.unrestricted`),
-whether the user holds it (`isSelected`), whether that comes through a role
-(`isInheritedFromRole`) and whether the user also holds it as their own grant
+whether the user holds it (`isSelected`, the table's **Granted** column), whether that comes through a role
+(`isInheritedFromRole`, **Through Role**) and, with `--json` only, whether the user also holds it as their own grant
 (`isDirect`, kept when the role is removed). An email is looked up with one call to the users list,
 ignoring case; like the web users list, that call needs Identity to be
 reachable. `--json` returns `{ tenant, user }`, with the full user including
 `dataPermissions`. It needs `Security.View`.
+
+`download-excel` writes every user in the current tenant to `users.xlsx` (or `-o <path>`). It needs `Security.View`.
+
+`upload-excel` creates or updates users from that workbook. It needs `Security.Manage`. A new email creates the person in
+Identity. Each row is saved in Identity first, then in Capstone; a row Identity refuses is reported and not saved.
+Users not in the workbook are not changed. The default tenant of every row becomes the current tenant.
+
+| Column | Rule |
+| --- | --- |
+| `Email` | Required. Identifies the user; a duplicate email in one workbook is a row error |
+| `First Name`, `Surname`, `Time Zone` | Taken from the row as is: an empty cell or a missing column clears them |
+| `Default Language` | Required. A language code, as `cap auth languages` lists |
+| `Roles` | Required. Role names separated by `;`. They replace the user's roles; roles you may not assign are kept. A blank cell removes every role, and a user with no role cannot sign in to this tenant |
+| `Spreadsheet Capture Templates`, `Spreadsheet Report Templates`, `Dashboard Templates`, `Org Node Templates` | Template names separated by `;`. A missing column keeps the user's templates of that kind; an empty cell removes them |
+| `View Permissions`, `Edit Permissions` | `Org node path \| Discipline path` entries separated by `;` |
+| `Data Validation Permissions`, `Change Request Permissions` | `Org node path \| Discipline path \| Level` entries separated by `;` |
+| `Data Owner Permissions` | `Org node path \| Discipline path` entries. A workbook without this column keeps existing Data Owner marks |
+| `View Org Node Paths` and the other `... Paths` and `... Level` columns | Older format. Ignored while the matching `... Permissions` column is present; the download writes both |
+
+A missing required column rejects the whole file. To keep a kind of data permission as it is, leave its columns as
+downloaded. When a `View`, `Edit`, `Data Validation` or `Change Request Permissions` column is left out, the upload
+rebuilds that kind from the older columns, pairing every listed org node with every listed discipline, which can grant
+more than before. The **Authorize all** scopes cannot be set from Excel; a user keeps the ones they have.
+
+You can grant only what you may hand out yourself. You can grant:
+
+- Templates you can open, or any template of a kind your own **Authorize all** covers.
+- Data cells inside your own data scope.
+- Roles whose permissions you hold. With `Security.Manage` you can also grant any role that has at least one
+  permission, all of them current permissions, and no system-level permission.
+
+Any other row error skips that row. A grant beyond your limits is different: it is dropped and reported as a row error
+("One or more grants were outside your authority and were removed."), but the rest of the row is still saved. Access
+the user already has outside your reach is kept, yet reported the same way, so leave out the rows of people whose
+access is wider than yours.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Every row saved, no errors |
+| `6` | At least one row saved, with row errors (the table, or `uploadErrors` in `--json`, lists row, column and message). A row with only a grant warning was saved |
+| `2` | Nothing saved |
+
+### Data Sources
+
+```bash
+cap masterdata data-sources list [--search <text>] [--limit <n>] [--offset <n>] [--json]
+cap masterdata data-sources get <id> [--json]
+cap masterdata data-sources create [--file <path>] [--json]
+cap masterdata data-sources save [--file <path>] [--json]
+cap masterdata data-sources delete <id> [--json]
+cap masterdata data-sources download-excel [-o <path>] [--json]
+cap masterdata data-sources upload-excel <path> [--json]
+```
+
+`list` returns `id`, `name` and `dataSourceTypeName` for every source: `--search`, `--limit` and `--offset` are
+accepted but not applied yet. `get --json` returns
+`{ tenant, id, name, description, dataSourceType: { id, name }, connectionDetails }`, the shape `save` takes.
+`create` and `save` read `{ id, name, description, dataSourceType: { "id": <n> }, connectionDetails }` from stdin or
+`--file`; the type goes as its id:
+
+| Id | Type | Imported? |
+|----|------|-----------|
+| 0 | Manual | No, captured by people |
+| 1 | SQLServer | Every 15 minutes |
+| 2 | Xero | Every 2 hours; connect in the web app |
+| 3 | REST | No feed runs |
+| 4 | MQTT | No; MQTT is an export target |
+| 5 | PostgreSQL | Every 20 minutes |
+| 6 | Sage | No feed runs |
+| 7 | SagePayroll | Every 2 hours |
+
+A save without a type, or with an id not in the table, is refused (`Data source type is required`, `Data source type
+does not exist`). A save matches an existing source by id, then by name, and replaces its name, description, type and
+connection details; a Xero source keeps its stored connection, which only the web app's Xero sign-in sets. A source
+that narrative feeds read must stay SQL Server or PostgreSQL. `delete` is refused while an input or narrative has a
+feed on the source, and the error lists them. `get` and `download-excel` include the connection details, credentials
+included. List, get and download need `MasterData.View`; create, save and upload `MasterData.Manage`; delete
+`MasterData.Delete`. Recipe: [Set Up Data Source](../recipes/configuration/set-up-data-source.md).
 
 ---
 
@@ -2730,17 +3701,19 @@ Commands for bulk import/export via Excel files.
 cap <domain> <entity> download-excel -o file.xlsx
 ```
 
-> **Note:** `-o` is the short flag for `--output`. If omitted, downloads to `{Entity}.xlsx` in current directory.
+> **Note:** Every `download-excel` takes `-o` as the short flag for `--output`. If omitted, downloads to `{Entity}.xlsx` in current directory.
 
 **Entities supporting Excel download:**
 - `model inputs`, `model calculations`
 - `model metric-attribute-types`, `model metric-framework-nodes`
 - `model metric-org-node-exclusions`, `model narrative-org-node-exclusions`
+- `model input-overrides`, `model calculation-overrides`, `model narrative-overrides`
 - `masterdata units`, `masterdata data-sources`
 - `masterdata disciplines`, `masterdata frameworks`, `masterdata org-nodes`
 - `masterdata discipline-attribute-types`, `masterdata framework-attribute-types`, `masterdata org-node-attribute-types`
 - `templates capture-templates`, `templates report-templates`
 - `templates widget-templates`, `templates dashboard-templates`, `templates org-node-templates`
+- `notifications rules`
 - `data input-values` (requires `--template <id>`)
 - `reporting computed-values` (requires `--template`, `--data-interval`, `--periods`)
 
@@ -2748,10 +3721,9 @@ cap <domain> <entity> download-excel -o file.xlsx
 
 ```bash
 cap <domain> <entity> upload-excel <file.xlsx> [--json]
-cap <domain> <entity> upload-excel -f <file.xlsx> [--json]
 ```
 
-Most upload commands take the file as the first argument. These take it with `-f` (`--file`) instead: `templates capture-templates`, `templates report-templates`, `templates widget-templates`, `templates dashboard-templates`, `templates org-node-templates`, `notifications templates`, `notifications rules`, `security users` and `data input-values`.
+Every upload command takes the file as a bare path, before or after its options. `-f <file>`, `--file <file>` and `--file=<file>` work as well.
 
 A workbook can be up to 100 MB. A larger file is refused before it is sent, with `File exceeds the maximum upload size (100 MB): <file>` and exit code `2`.
 
@@ -2764,6 +3736,8 @@ cap masterdata org-nodes upload-excel "artifacts/performance/excel/Org Structure
 ```
 
 The default timeout is `3000` seconds (50 minutes) for the tree-node uploads and `600` seconds (10 minutes) for the others. Use `--timeout-seconds <n>` for larger files. In JSON mode the final status payload includes `uploadId`, `status`, `fileName`, `fileSizeBytes`, `totalRows`, `processedRows`, `createdDate`, `updatedDate` (last activity, when the server reports it), `completedDate`, and `errors`. Each error has `rowIndex`, `columnIndex`, `errorMessage`, `severity` (`Warning` for a warning) and, when a coded rule raised it, the lint `code` (for example `UnitOfMeasureUnknown` or `FormulaUnknownMetric`); the text table shows it in a `Code` column. `rowIndex` and `columnIndex` are 0-based; the text table shows the Excel row number and column letter instead (cell D5 is row `5`, column `D` in the table, `rowIndex` 4 and `columnIndex` 3 in JSON).
+
+**Sign-in while polling.** A `cap auth login` session's access token is renewed before each status check, so a long upload does not fail on an expired token. If renewal needs a new login, the command exits `3` with the login error and names the upload id and its `upload-status` command; the upload keeps running on the server. A network or rate-limit failure during renewal is retried at the next check. `model narratives delete` renews the same way while it waits.
 
 **Timeout and resume.** If the upload does not finish within the timeout, the command exits `5` and prints the upload id. The upload keeps running on the server. Check it later with the same entity's `upload-status` command, which the timeout message names:
 
@@ -2839,6 +3813,8 @@ cap data narrative-aggregation log --narrative "Water" --limit 20
   wait ends only once the summaries are stored too.
 - `wait` exits 5 (Timeout) on its timeout, or as `stalled` when `caughtUpTo` does not move for `--stall-seconds`. A
   stalled wait names the next step: open System > Narrative Aggregation Log and press Retry waiting.
+- `wait` renews a `cap auth login` session's access token before each check, as `data recalculation wait` does, and
+  stops with exit 3 when renewal needs a new login.
 - `log` pages, filters and sorts on the server; `--failed` and `--narrative` are server filters. A failure that repeats
   is one row with its attempts.
 - Status needs any page's view permission (the header shows it to everyone, HB-678); the log needs System view; Retry
@@ -2846,10 +3822,36 @@ cap data narrative-aggregation log --narrative "Water" --limit 20
 
 ---
 
-## Configuration History (HB-488)
+## Integration Status
+
+Whether the workspace's imports and exports run on time: the status the web header shows and the runs System >
+Integration Log lists. A data source set up from the CLI can be checked from the CLI.
+
+```bash
+cap data integration status                          # each watched source: name, type, state, last run, overdue at, interval
+cap data integration status --json                   # tenant, watched, failed, overdue, lastRunAt, sources[]
+cap data integration log --failed                    # failed runs, newest attempt first
+cap data integration log --source "Plant Historian" --limit 20
+cap data integration log --failed --json             # tenant, data, pagination
+```
+
+- `status` watches every SQL Server, PostgreSQL, Xero and Sage Payroll data source with at least one input or narrative
+  feed (a source with both is listed once per kind), and every data export with a valid schedule.
+- Each source's `state` is `Ok`, `Failed`, `Overdue` or `NotRunYet`. A data source is overdue when it has not run for
+  twice its import interval; a scheduled export one hour after its scheduled time passed without a run. A newest run
+  that failed reads as `Failed`, not `Overdue`. `status` never shows error text: read it with `log --failed`.
+- `log` lists runs from the last 30 days (and each source's newest run, however old), newest attempt first, as the web Integration Log shows them. Filters and
+  paging run on the server: `--failed` keeps failed runs, `--source` keeps sources whose name contains the text,
+  `--limit` / `-l` (1–1000, default 100) and `--offset` / `-o` page. A failure that repeats is one row with its attempts.
+- Status needs any page's view permission (the header shows it to everyone); the log needs System view.
+
+---
+
+## Configuration History
 
 Who changed which setup item (inputs, calculations, narratives, sites, disciplines, framework nodes, templates, users,
 tenant settings and the other `--type` values), when, how, and the value before and after, as System > Configuration History shows it. Read-only.
+Step by step: [Find Who Changed a Setup Item](../recipes/exploration/find-who-changed-setup.md).
 
 ```bash
 cap system configuration-history list --json                        # newest first
@@ -2862,8 +3864,8 @@ cap system configuration-history list --user someone@example.com --until 2026-11
   `SpreadsheetReportTemplate`, `WidgetTemplate`, `DashboardTemplate`, `Narrative`, `AttributeType`, `UnitOfMeasure`,
   `OrgNodeTemplate`, `NotificationRule`, `NotificationTemplate`, `User`, `Role`, `TenantSettings`, `DataSource`,
   `ApiKey`, `DataExport`, `Translation`. A `Translation` change is shared by every tenant and appears in each one's history.
-  Site overrides, excluded sites and applicability are rows on their `Input`, `Calculation` or `Narrative`. Keys and
-  data source connections show only as `changed`.
+  Site overrides, excluded sites and applicability are rows on their `Input`, `Calculation` or `Narrative`. The tenant AI
+  key and data source and data export connections show only as `changed`.
 - `--user` takes the name the history shows, the user's email, or their id. A name two people share asks for the email or id. `--since` and `--until` are UTC days, both included.
 - Each row is one changed field, or one row for a whole item created or deleted. `How` is `Web`, `ExcelUpload` (with
   the file name), `Cli`, `ApiKey` or `Integration` (`Integration Identity` for changes synced from Identity).
@@ -2871,10 +3873,56 @@ cap system configuration-history list --user someone@example.com --until 2026-11
 
 ---
 
-## People to Follow Up (HB-675)
+## Data changes
 
-Who is late with data capture or validation across the workspace, most late values first: the list the home page shows
-administrators. Late means a value not captured or not validated for a month that ended within the last 12 months,
+Who added, changed, cleared, submitted, locked or unlocked which input or narrative value, when, how, and the value
+before and after; and who approved or rejected it, at which level and why. As Data Management > Data Change Log shows
+it. Read-only. Step by step: [Review Data Changes](../recipes/reporting/review-data-changes.md).
+
+```bash
+cap data changes list                                               # changes of the last 30 days, newest first
+cap data changes list --site <site-id> --since 2026-11-30 --until 2026-12-06
+cap data changes list --metric <input-id> --how ExcelUpload --json
+cap data changes list --user someone@example.com --change Cleared
+cap data changes list --view validation --decision Rejected --level <level-id>
+cap data changes list --view rejected --since 2026-01-01 --limit 500 --offset 500 --json
+```
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `--view` | `changes` | `changes` (value changes and data locks), `validation` (every approval and rejection) or `rejected` |
+| `--metric`, `-m` | | An input's or narrative's id |
+| `--site`, `-s` | | A site's id; also lists the data locks that cover it |
+| `--user`, `-u` | | The name the log shows, the user's email, or their id; `System` for automatic changes |
+| `--how` | | `changes` view: `CaptureSheet`, `ExcelUpload`, `Cli`, `ApiKey`, `Import`, `ChangeRequest`, `DataLocks`, `AiSummary`, `SetupChange` or `Unknown` |
+| `--change` | | `changes` view: `Added`, `Updated`, `Cleared`, `Submitted`, `Locked` or `Unlocked` |
+| `--decision` | | `validation` and `rejected` views: `Approved`, `Rejected` or `AutoValidated` |
+| `--level` | | `validation` and `rejected` views: a validation level's id (`validationLevels` in `cap system tenants get <tenant> --json`) |
+| `--since` | 30 days ago | First UTC day, `yyyy-MM-dd` |
+| `--until` | | Last UTC day, `yyyy-MM-dd`, included |
+| `--limit`, `-l` / `--offset`, `-o` | `100` / `0` | One page per call; `--limit` takes up to 1000 |
+| `--json` | | `{ tenant, data, pagination }`; descriptions and comments whole, narrative texts as a 200-character preview |
+
+- Names in `--how`, `--change` and `--decision` ignore case. A filter for another view, or an unknown name, is refused
+  (exit `2`) rather than ignored.
+- `--user` looks people up among those with rows in the `--since`/`--until` dates. A name two people share asks for
+  the email or id.
+- The table shows When (UTC), Metric, Site, Period, How (with the upload's file name, the import's data source, or
+  `Change request N`), Change (or the decision), Before -> After (a narrative's text, a decision's comment, or a lock's
+  description), Unit, Who and Status after (with the level it waits for).
+- In `--json`, `kind` is a number: `0` input, `1` narrative, `2` data lock. `how`, `change`, `decision`, `decidedVia`
+  and `statusAfter` are `{ id, name }`; `statusAfter.name` is the status as the capture grid shows it
+  (`Validation Required`). A metric that no longer exists is `Deleted metric`. `olderLine` is `true` on a line
+  recorded before the log kept how a change arrived; its level, numbers and status after were not recorded.
+- You see the rows for the metrics and sites your data access lets you see. Needs the Data Capture or Data Validation
+  view permission. Setup changes are in [Configuration History](#configuration-history).
+
+---
+
+## People to Follow Up
+
+Who is late with data capture or validation across the workspace, most late values first: the list the home page's
+People to follow up section shows. Late means a value not captured or not validated for a month that ended within the last 12 months,
 counted as the progress reports count (a locked late value still counts; a value counts for each person who must act).
 
 ```bash
@@ -2884,11 +3932,47 @@ cap reporting completion follow-ups --json          # everyone: available, windo
 ```
 
 - "Nobody assigned" is late work no capturer or validator can act on (no grant at that site).
-- Needs Data Validation manage and access to every site and discipline; anyone else gets `available: false`.
+- Needs Data Validation manage; a caller without it is refused. Only holders of All Data (View), or unrestricted data
+  access, get the list; any other validation manager gets `available: false` (the home page then hides the section).
+- The list always covers the whole workspace over the last 12 closed months; it takes no period or site.
 
 ---
 
-## My Work and Change Request Views (HB-678)
+## Recalculation
+
+Calculated values are worked out by the calculation service after every model or input change. These commands read
+whether calculations have caught up with the model in the active workspace. Anyone who can open a page in the web app
+may run them.
+
+```bash
+cap data recalculation status --json                            # modelVersion, calculationVersion, isCalculated, isPersisted, settled
+cap data recalculation status --target-model-version 1234 --json # judge settlement against a version a save returned
+cap data recalculation wait 1234 --json                         # wait for that version
+cap data recalculation wait --current --json                    # wait for the current model version (same as `wait current` or `wait latest`)
+cap data recalculation wait 1234 --timeout-seconds 600 --poll-interval-seconds 5 --stall-seconds 120 --json
+```
+
+- Settled (`settled: true`) means the calculated version has reached the target, the calculation succeeded and every
+  result is stored. Save and upload responses that change the model carry `recommendedRecalculationWaitCommand` with
+  the version to wait for.
+- The target is a positive model version, `current` or `latest` (any case), or `--current`: give exactly one. A
+  target lower than the current model version still waits, with a warning that it is stale.
+- Defaults: `--timeout-seconds 120`, `--poll-interval-seconds 2`, `--stall-seconds 300`. Negative values are
+  rejected, and the poll interval must be above 0 when the timeout is. `--timeout-seconds 0` checks once.
+- `status` exits 0 whether or not it is settled: read `settled`.
+- `wait` exits 0 when settled and 5 (Timeout) when not settled by the timeout. A failed calculation never settles, so
+  `wait` runs until the timeout; `messages` in the JSON lists each failing metric and its message.
+- `wait` also stops early with exit 5 and `stalled: true` when results stop being stored. The rules and what to do
+  are in [Recalculation Settlement](model-building.md#recalculation-settlement).
+- These commands never wait on narrative roll-ups; use `data narrative-aggregation wait` for those.
+- A long `wait` outlives the access token it started with. When you are signed in with `cap auth login`, it renews
+  the token before each check. If renewal needs a new login, `wait` stops with exit 3 and "Authentication expired:
+  Please log in again. Run 'cap auth login' to re-authenticate." A network or rate-limit failure during renewal is
+  retried at the next check. An API key never expires mid-wait.
+
+---
+
+## My Work and Change Request Views
 
 What waits for the signed-in person: the numbers the home page and the galleries' My work tab show.
 
@@ -2903,10 +3987,9 @@ cap data change-requests list --view raised-by-me --counts --json   # rows, view
 - Capture counts values to capture plus rejected values to fix; validation the values waiting for your level; approval
   the change request values you can decide now. Only your own sites, disciplines and levels count.
 - A sheet holding the gallery's whole total (a catch-all sheet) is listed after the others, as on the home page.
-- `--view` is `waiting-on-me`, `raised-by-me`, `rejected` or `all`. Without it the list shows all requests in its usual
-  order. `--status` works only with `--view all` (the other views choose their own requests). `--counts` adds the tab
-  counts (first page only): requests and values waiting on me, requests raised by me.
-- `cap data recalculation status` and `cap data narrative-aggregation status` work for anyone who can open a page.
+- The change request views and `--counts` are described in [Change Requests](#change-requests).
+- `cap data recalculation status`, `cap data narrative-aggregation status` and `cap data integration status` work for
+  anyone who can open a page.
 
 ---
 
@@ -2914,12 +3997,30 @@ cap data change-requests list --view raised-by-me --counts --json   # rows, view
 
 ```bash
 cap status                          # Show current context (auth, tenant, config)
-cap version --json                  # Show CLI version, runtime, install path, API endpoint, tenant
+cap version --json                  # Show CLI version, runtime, install path, API endpoint, tenant, server release + commit
 cap update check --json             # Check latest CLI release; does not install updates
 cap config get [key]                # View one or all configuration settings
+cap config list                     # List every configuration setting (`config show` is the same)
 cap config set <key> <value>        # Set configuration value
 cap config unset <key>              # Reset setting to default
 ```
+
+When an API URL is set, `cap version` also asks that server which build it runs; no sign-in is needed (a signed-in
+CLI sends its credentials as usual). The text output adds `Server Release` and `Server Commit`; `--json` adds
+`"server": { "release": "0.4.129", "commit": "99a75992e" }`. The release alone cannot tell two builds apart (it changes
+only when a release is cut), the commit can. When the server cannot say, the text output shows `Server: unknown
+(<reason>)`, `--json` leaves `server` out and `serverError` gives the reason, and the command still exits 0:
+
+| `serverError` | Meaning |
+|---|---|
+| "…does not report its version before sign-in (older release)…" | The server predates version reporting. Sign in and run it again: it then shows the release, without a commit. |
+| "The server did not answer within 5 seconds." | The server is slow or the network is down. |
+| "Connection refused …" or another connection message | Nothing answered at that URL. |
+| "HTTP 404 …", "HTTP 502 …", or "CAPSTONE_API_URL returned a web page…" | Something answered, but not a Capstone API at that URL. |
+| "The '…' scheme is not supported." or another URL message | The API URL is malformed; it needs `http://` or `https://`. |
+| "…server version response…" | The server answered in a shape the CLI cannot read. |
+
+With no API URL set, `cap version` shows the CLI facts only.
 
 ---
 
@@ -2933,6 +4034,7 @@ cap auth login --with-api-key       # API key auth (reads CAPSTONE_API_KEY env v
 cap auth login --with-api-key --persist  # Persist the key locally after validation
 cap auth logout                     # Revoke Identity refresh token and clear local credentials
 cap auth whoami                     # Show current user/tenant
+cap auth doctor                     # Diagnose sign-in state and print the commands that fix it
 cap auth tenants                    # List accessible tenants
 cap auth switch-tenant <id>         # Change active tenant
 ```
@@ -2946,6 +4048,47 @@ cap auth login --with-api-key
 Optional env vars: `CAPSTONE_IDENTITY_URL` (login-only issuer override), `CAPSTONE_CALLBACK_PORT` (pin PKCE loopback), `CAPSTONE_PKCE_TIMEOUT_SECONDS` (loopback wait, 30–1800, default 900), `CAPSTONE_CONFIG_DIR`. SSH sessions should use `--device`, not `--no-browser`. `--no-browser` keeps a loopback listener for 15 minutes by default — complete Microsoft SSO (SSO-only users: do not use the Identity password form) before it expires. If the listener dies, Chrome shows connection refused; re-run login instead of reusing the URL. Identity's own login session is separate from this wait.
 
 Tenant switch or first-login that saves a tenant but Identity requires a new login (`RequiresReauth`) exits `6` (`PartialResult`). Auth-required failures exit `3`.
+
+While `CAPSTONE_API_KEY` is set, the CLI uses the key even when an OAuth session is stored. `auth login --with-api-key`
+switches the saved login to the key (stored only with `--persist`); run `auth login` to return to OAuth. A key is fixed to the tenant
+it was created in, so `auth switch-tenant` is refused and `auth tenants` lists only that tenant.
+
+### auth apikey
+
+```bash
+cap auth apikey create --description <text> --role <role-id> [--role <role-id> ...] [--expires <days>] [--grants-file <path>] [--json]
+cap auth apikey list [--json]
+cap auth apikey rotate <api-key-id> [--force] [--json]
+cap auth apikey delete <api-key-id> [--force] [--json]
+cap auth apikey prune [--expired] [--name-prefix <text>] [--older-than-days <n>] [--force] [--dry-run] [--json]
+```
+
+API keys sign a client in to one tenant without a person. The sign-in service (Identity) issues the secret; a key is
+never edited, only rotated or deleted. Step by step: [Manage API Keys](../recipes/configuration/manage-api-keys.md).
+
+| Command | Option | Rule |
+| --- | --- | --- |
+| `create` | `--description`, `-d` | Required, at most 500 characters |
+| `create` | `--role` | Required, a role id, repeatable. The CLI has no role list: read ids from `cap security users get <email> --json` (`user.roles`). Every role's permissions must be ones you hold |
+| `create` | `--expires`, `-e` | Days until expiry, 1–365, default 90 |
+| `create` | `--grants-file` | JSON with `dataPermissions`, `scopePermissions`, `spreadsheetCaptureTemplates`, `spreadsheetReportTemplates`, `dashboardTemplates`, `orgNodeTemplates` (shape in the recipe). Data and template grants are used only with `ApiKeys.Manage`; otherwise the key copies your own. `scopePermissions` apply either way, capped at what you hold |
+| `rotate`, `delete` | `--force`, `-f` | Skip the confirmation prompt |
+| `prune` | `--expired`, `--name-prefix`, `--older-than-days` | At least one is required; a key must match every filter given. `--name-prefix` matches the description's start, ignoring case |
+| `prune` | `--force` | Delete the matches. Without it (or with `--dry-run`) prune only lists them |
+
+- **Secret:** `create` and `rotate` print the one-time secret as the only line on standard output, and the details on
+  standard error. `--json` never contains the secret (`"secretRedacted": true`), so use the plain form when you need it.
+- **Rotate** issues a new key id with the same roles and grants; the old secret stops working at once.
+- **Permissions** are fixed at create, never above your own, and shrink when the owner loses a permission. A key cannot
+  hold Data Owner data permissions or All Data (Owner).
+- **Who may do what:**
+  - `list` shows every key in the tenant and needs `ApiKeys.View`.
+  - `create` needs `ApiKeys.Create`.
+  - `rotate` needs `ApiKeys.Create` for your own keys and `ApiKeys.Manage` for anyone's.
+  - `delete` needs `ApiKeys.View` for your own keys and `ApiKeys.Delete` for anyone's.
+  - A key you may not act on is reported as not found.
+- **Ids:** `list --json` returns each key's `id`; the table has no id column.
+- **Exit codes:** `prune` exits `6` when some matches failed to delete and others succeeded.
 
 ---
 
@@ -2962,21 +4105,21 @@ This table is a high-level availability summary only.
 | `config` | set, get, list, show, unset | ✅ Available |
 | `auth` | Login, logout, tenant selection, current-user context, API key management, available language list | ✅ Available |
 | `meta` | cross-domain lookups | ✅ Available |
-| `model` | metrics, inputs, calculations, narratives, model tree aliases, lookups | ✅ Available |
+| `model` | metrics, inputs, calculations, narratives, model tree aliases, lookups, input and calculation sample payloads | ✅ Available |
 | `model` | metric/narrative attribute types, framework nodes, org-node exclusions, input/calculation/narrative overrides, formula validation | ✅ Available |
 | `masterdata` | org-nodes, disciplines, frameworks, units, data-sources | ✅ Available |
 | `masterdata` | Excel commands for above entities | ✅ Available |
 | `masterdata` | discipline-attribute-types, framework-attribute-types, org-node-attribute-types | ✅ Available |
-| `masterdata` | data-exports | ⏳ Planned |
+| `masterdata` | data-exports | Not in the CLI: use the web app (Master Data → Data Exports) or its Excel upload |
 | `templates` | All CRUD + Excel, schema/sample helpers, dashboard audit/rename | ✅ Available |
-| `data` | availability, lookups, time-periods, recalculation, input-values, narrative-values, change-requests, data-lock, bulk-validation | ✅ Available |
+| `data` | availability, lookups, time-periods, recalculation, narrative-aggregation, integration, input-values, narrative-values, change-requests, changes, data-lock, bulk-validation | ✅ Available |
 | `reporting` | computed-values, dashboards, widgets | ✅ Available |
 | `notifications` | notification templates (CRUD + Excel, tokens, lint), notification rules (CRUD + Excel, lint, runs, recipients), delivery log | ✅ Available |
 | `perf` | memory-throughput diagnostics | ✅ Available |
-| `security` | users Excel import/export, user get | ✅ Available |
-| `security` | user CRUD, roles, version | ⏳ Planned |
-| `system` | tenant CRUD, schema/sample, teardown, tenant fiscal config, local bootstrap; language list via `auth languages` | ✅ Available |
-| `system` | language CRUD, translations | ⏳ Planned |
+| `security` | users get, Excel download and upload | ✅ Available |
+| `security` | single-user save and remove, roles, version | Not in the CLI: use the web app (Security → Users) or the users workbook |
+| `system` | tenant CRUD, schema/sample, tenant fiscal config, local bootstrap; language list via `auth languages` | ✅ Available |
+| `system` | translations (languages come from the sign-in service; list them with `auth languages`) | ⏳ Planned |
 
 ---
 

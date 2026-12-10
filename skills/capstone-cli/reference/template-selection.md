@@ -37,6 +37,9 @@ Template `list` commands return every template by default (up to 1000); `--limit
 
 Use when users must submit raw `InputValues`.
 
+`capture-templates list` needs the model management permission. A capturer or validator without it lists the sheets
+with work waiting for them with `cap data my-work list --json` instead (each sheet carries its template `id`).
+
 ```bash
 # Discover templates
 cap templates capture-templates list --json
@@ -58,15 +61,15 @@ Use these patterns when the goal is fast, low-noise manual capture.
 
 | Capture Goal | Recommended Template Shape | Why |
 |---|---|---|
-| Single-location weekly entry | `DataGrouping=OrgNode`, `ShowOrgNodeFilter=true`, `AllowMultiOrgNodeSelect=false`, `AllowMultiTimePeriodSelect=true`, fixed `DataInterval` | Keeps scope to one selected location while allowing normal multi-week entry |
-| Multi-location side-by-side entry | `DataGrouping=OrgNode`, `ShowOrgNodeFilter=true`, `AllowMultiOrgNodeSelect=true` | Supports consistent entry across multiple locations |
-| Capture per site, never for a group | `OrgNodeLevelRule=Lowest`, `OrgNodeLevelRuleOpen=false` | Viewers can tick only sites with no site under them, and see that rule with a lock |
-| Picking a region means all its sites | `OrgNodeCascade=true`, `OrgNodeCascadeOpen=false` | Ticking a region ticks every site under it, and viewers can't switch it off |
-| Focused input set (avoid dense model noise) | Constrain by `Disciplines` and/or explicit `Metrics` | Prevents large grids from unrelated metrics |
-| Stable import/export behavior | Prefer row-based layout first (`ShowMetricsInColumns=false`) | Easier to validate and troubleshoot |
-| One sheet viewed by site or by discipline | `ShowDataGroupingFilter=true` with `AllowedDataGroupingLevels` listing OrgNode and Discipline | Viewers switch the grouping instead of needing a second template |
-| Several sites side by side per discipline | `DataGrouping=Discipline`, Then By `OrgNode`, `ColumnDataGroupingLevels=[OrgNode]`, `ShowMetricsInColumns=true` | One discipline row with a column block per site; each cell saves to its column's site |
-| One row per input with a value per site | `DataGrouping=OrgNode`, `ColumnDataGroupingLevels=[OrgNode]`, `ShowMetricsInColumns=false` | Metric rows with one cell per site under each period |
+| Single-location weekly entry | `dataGrouping=OrgNode`, `showOrgNodeFilter=true`, `allowMultiOrgNodeSelect=false`, `allowMultiTimePeriodSelect=true`, fixed `dataInterval` | Keeps scope to one selected location while allowing normal multi-week entry |
+| Multi-location side-by-side entry | `dataGrouping=OrgNode`, `showOrgNodeFilter=true`, `allowMultiOrgNodeSelect=true` | Supports consistent entry across multiple locations |
+| Capture per site, never for a group | `orgNodeLevelRule=Lowest`, `orgNodeLevelRuleOpen=false` | Viewers can tick only sites with no site under them, and see that rule with a lock |
+| Picking a region means all its sites | `orgNodeCascade=true`, `orgNodeCascadeOpen=false` | Ticking a region ticks every site under it, and viewers can't switch it off |
+| Focused input set (avoid dense model noise) | Constrain by `disciplines` and/or explicit `spreadsheetTemplateMetrics` | Prevents large grids from unrelated metrics |
+| Stable import/export behavior | Prefer row-based layout first (`showMetricsInColumns=false`) | Easier to validate and troubleshoot |
+| One sheet viewed by site or by discipline | `showDataGroupingFilter=true` with `allowedDataGroupingLevels` listing OrgNode and Discipline | Viewers switch the grouping instead of needing a second template |
+| Several sites side by side per discipline | `dataGrouping=Discipline`, Then By `OrgNode`, `columnDataGroupingLevels=[OrgNode]`, `showMetricsInColumns=true` | One discipline row with a column block per site; each cell saves to its column's site |
+| One row per input with a value per site | `dataGrouping=OrgNode`, `columnDataGroupingLevels=[OrgNode]`, `showMetricsInColumns=false` | Metric rows with one cell per site under each period |
 
 Minimal verification loop before adopting a capture template:
 
@@ -79,10 +82,10 @@ cap data input-values list \
   --json > /tmp/capture-check.json
 
 # 2) Count data rows (capture surface area)
-jq '[.gridRows[] | select(.isDataRow==true)] | length' /tmp/capture-check.json
+jq '[.rows[] | select(.isDataRow==true)] | length' /tmp/capture-check.json
 
 # 3) Confirm expected metrics are present
-jq -r '[.gridRows[] | select(.isDataRow==true) | .name] | unique' /tmp/capture-check.json
+jq -r '[.rows[] | select(.isDataRow==true) | .name] | unique' /tmp/capture-check.json
 ```
 
 If the row count is much larger than expected, tighten template filters (org nodes, disciplines, metrics) before using it in production or demos.
@@ -111,12 +114,12 @@ cap reporting computed-values download-excel \
 ```
 
 For purpose-built comparison reports, prefer fixed cadence templates with
-`AllowMultiTimePeriodSelect=false` and `ShowOnlyRowsWithValues=true`. This keeps
+`allowMultiTimePeriodSelect=false` and `showOnlyRowsWithValues=true`. This keeps
 the report to one matching period and suppresses rows that have no values for
 that period.
 
 Framework report templates use the same computed-values read surface. Use
-`DataGrouping=Framework` on the saved report template, then optionally narrow
+`dataGrouping=Framework` on the saved report template, then optionally narrow
 the runtime framework scope:
 
 ```bash
@@ -124,7 +127,7 @@ cap reporting computed-values list \
   --template <framework-report-template-id> \
   --framework-nodes <framework-node-id> \
   --data-interval year \
-  --periods "FY 2026" \
+  --periods "FY 26" \
   --json
 ```
 

@@ -134,6 +134,25 @@ cap data input-values save --file values.json
 
 ---
 
+### Commentary / Text Response / Disclosure Text
+
+**Capstone Term:** Narrative Value
+
+**Definition:** One site's text for one narrative and one capture period, with a comment and files. There is no draft;
+the status rules are in the recipe below.
+
+**Business Key:** `narrative` + `orgNode` + `timePeriodType` + `startDate`.
+
+**CLI:**
+```bash
+cap data narrative-values get-by-context --narrative <id> --org-node <id> --period-type month --start-date 2026-03-01 --json
+cap data narrative-values save --file narrative-values.json --json
+```
+
+See the [Capture Narrative Text recipe](../recipes/data-management/capture-narrative-text.md).
+
+---
+
 ### Time Period / Date Range / Interval
 
 **Capstone Term:** Time Period
@@ -154,13 +173,19 @@ cap data time-periods list --data-interval year --json
 
 **Capstone Term:** Validation Level
 
-**Definition:** Multi-level approval workflow for data quality assurance. Each Input Value progresses through validation levels before being "approved."
+**Definition:** Multi-level approval workflow for data quality assurance. Each input value and narrative value
+progresses through the tenant's validation levels before being "approved." Each level has an approval rule: First Wins
+(the first decision settles the level) or Consensus (every required validator must approve; any reject rejects).
+A reject needs a comment.
 
 **CLI:**
 ```bash
 cap data input-values validate <id> --result approve --json
 cap data input-values validate <id> --result reject --comments "Reason for rejection" --json
 cap data input-values validate --ids <id1>,<id2> --result approve --json
+cap data narrative-values validate <id> --result approve --json
+cap data bulk-validation preview --template <id> --data-interval month --periods "Jan 2026" --org-nodes <id> --json
+cap data lookups get approval-rules --json
 ```
 
 
@@ -170,14 +195,17 @@ cap data input-values validate --ids <id1>,<id2> --result approve --json
 
 **Capstone Term:** Change Request
 
-**Definition:** An audit-tracked request to modify locked or validated data. Change Requests require approval and maintain complete history.
+**Definition:** An audit-tracked request to modify locked or validated data. Each value in it is approved or rejected on its own, per change request level, and an approved value is written into the locked period. A rejected request is not reopened: raise a new one.
 
 **CLI:**
 ```bash
-cap data change-requests list --json
+cap data change-requests list --view waiting-on-me --counts
 cap data change-requests create --file request.json
 cap data change-requests validate <id> --result approve
+cap data change-requests validate <id> --result reject --comments "<reason>"
 ```
+
+See [Change Requests](commands.md#change-requests).
 
 
 ---
@@ -190,8 +218,8 @@ cap data change-requests validate <id> --result approve
 
 **CLI:**
 ```bash
-cap data data-lock lock --data-interval year --periods "FY 2024" --org-nodes <id> --description "Close FY 2024"
-cap data data-lock unlock --data-interval year --periods "FY 2024" --org-nodes <id> --description "Reopen FY 2024"
+cap data data-lock lock --data-interval year --periods "FY 24" --org-nodes <id> --description "Close FY 24"
+cap data data-lock unlock --data-interval year --periods "FY 24" --org-nodes <id> --description "Reopen FY 24"
 ```
 
 
@@ -259,12 +287,15 @@ cap reporting computed-values list --template <completion-template-id> --data-in
 **CLI:**
 ```bash
 # Type-specific (typed JSON for rendering)
-cap reporting widgets info-card <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" --json
-cap reporting widgets pie-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" --json
-cap reporting widgets xy-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" --json
-cap reporting widgets table <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 25" --json
+cap reporting widgets info-card <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" --json
+cap reporting widgets pie-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" --json
+cap reporting widgets xy-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" --json
+cap reporting widgets table <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" --json
+cap reporting widgets gauge <widget-template-id> --org-nodes <id> --periods "Jan 2025" --json
+cap reporting widgets text-block <widget-template-id> --org-nodes <id> --periods "Jan 2025" --json
 
-# Type-agnostic (CSV for AI analysis — auto-detects data interval)
+# --data-interval is optional on every widget command: a widget that fixes its interval reads at its own.
+# Type-agnostic (CSV for AI analysis)
 cap reporting widgets get-data <widget-template-id> --org-node <id> --periods "FY 24, FY 25" --json
 ```
 
@@ -279,8 +310,8 @@ cap reporting widgets get-data <widget-template-id> --org-node <id> --periods "F
 
 **CLI:**
 ```bash
-cap reporting dashboards get-data <dashboard-template-id> --org-node <id> --data-interval month --periods "Jan 25" --json
-cap reporting dashboards get-insights <dashboard-template-id> <layout-node-id> --org-node <id> --data-interval month --periods "Jan 25" --json
+cap reporting dashboards get-data <dashboard-template-id> --org-node <id> --data-interval month --periods "Jan 2025" --json
+cap reporting dashboards get-insights <dashboard-template-id> <layout-node-id> --org-node <id> --data-interval month --periods "Jan 2025" --json
 ```
 
 
@@ -291,6 +322,8 @@ cap reporting dashboards get-insights <dashboard-template-id> <layout-node-id> -
 **Capstone Term:** Aggregation Method
 
 **Definition:** How metric values combine across time or org hierarchy (Sum, Average, Max, Min, Last Value, Count).
+Narrative text rolls up separately, by each narrative's Across Sites, Finer Periods and Coarser Periods settings, in the
+background; `cap data narrative-aggregation status` shows whether it has caught up.
 
 **CLI:**
 ```bash
@@ -306,7 +339,7 @@ cap model inputs get <id> --json   # Shows aggregation settings
 
 **Capstone Term:** Capture Template (Spreadsheet Template)
 
-**Definition:** Defines the structure of a data entry form—which metrics, org nodes, and time periods appear for data capture. `showRowsWithValuesFilter` lets viewers switch between all rows and rows with values (`showOnlyRowsWithValues` is the default; it always applies when the flag is false). `showPendingFilter` offers a "Show pending only" toggle on its capture and validation grids, and `showOnlyPending` opens it switched on. `showChangeRequests` marks cells whose value has a pending change request, and `allowChangeRequestsToggle` gives viewers a Change Requests switch (both default false). `showDataGroupingFilter` lets viewers regroup the rows by the levels in `allowedDataGroupingLevels`, in any order, and to move levels between rows and columns. `columnDataGroupingLevels` lists the grouping levels placed on columns (for example a column block per site, with discipline rows); empty means every level is on rows.
+**Definition:** Defines the structure of a data entry form—which metrics, org nodes, and time periods appear for data capture. `showRowsWithValuesFilter` lets viewers switch between all rows and rows with values (`showOnlyRowsWithValues` is the default; it always applies when the flag is false). `showOnlyOffTarget` shows only rows with a value its ranges colour Watch or Bad (while conditional formatting is on), and `showOffTargetFilter` lets viewers switch it; one rows choice at a time. `showPendingFilter` offers a "Needs my action" choice on the Rows filter of its capture and validation grids, and `showOnlyPending` opens on it. `showChangeRequests` marks cells whose value has a pending change request, and `allowChangeRequestsToggle` gives viewers a Change Requests switch (both default false). `showDataGroupingFilter` lets viewers regroup the rows by the levels in `allowedDataGroupingLevels`, in any order, and to move levels between rows and columns. `columnDataGroupingLevels` lists the grouping levels placed on columns (for example a column block per site, with discipline rows); empty means every level is on rows.
 
 **CLI:**
 ```bash
@@ -323,14 +356,23 @@ Template `list` commands return every template by default (up to 1000); `--limit
 
 **Capstone Term:** Notification Rule
 
-**Definition:** Sends a notification template when an event happens (Event Driven) or on a schedule (Scheduled). Each template is **Written for** one event or its type's digest. An Event Driven rule needs a template written for an event, and sends it when that event happens; the template names the event in its `eventType` (for example Input Value Captured or Data Lock Applied). A Scheduled rule needs a digest (null `eventType`): Pending capture digest, Pending validation digest, Pending change requests digest or Data feed changes digest. While a rule uses a template, what the template is written for cannot change. The rule picker offers only templates marked **Available to rules** (`isActive`); turning that off does not stop rules that already use the template. A schedule is a cron expression or period-end offsets: signed days from the end of each month, fiscal quarter or fiscal year, at a fire time in the rule's time zone. Each scheduled fire sends a recipient one email listing the capture templates to open for their pending work.
+**Definition:** Sends a notification template when an event happens (Event Driven) or on a schedule (Scheduled), to the people its org node, discipline and the template's notification type reach. Each template is **Written for** one thing, and the rule must fit it:
 
-A rule whose template has the notification type **Data Feed Changes** must be Scheduled. Each send lists the input values and narratives a data feed changed or cleared in the rule's scope since the previous send. It goes to the Data Owners in scope (see Data Permission) and, when `notifyReplacedValueSavers` is true (the default), once to the person whose value the feed replaced. `* * * * *` sends every minute. A schedule with more than 120 days between sends is refused, because changes are kept for 120 days.
+- A **Scheduled** rule needs a digest (null `eventType`): Pending capture digest, Pending validation digest, Pending change requests digest or Data feed changes digest. Each send mails a person one email of the digest's type: a capture reminder lists the capture templates to open for their pending capture, a validation or change request reminder the work waiting for them, and Data Feed Changes the values a feed changed.
+- An **Event Driven** rule has **Send** (`priority`). **Each time** (`{"id": 0}`) mails each event within about a minute and needs a template written for that event (Input Value Captured, Validation Completed, Change Request Validated, Change Request Awaiting Decision, Data Lock Applied, AI Key Failing or AI Key Recovered). **Summary** (`{"id": 1}`) mails each recipient one summary of the events since the previous send, on the rule's schedule, and needs the template written for that event's summary. AI key events always send each time.
+
+While a rule uses a template, what the template is written for cannot change. The rule picker offers only templates marked **Available to rules** (`isActive`); turning that off does not stop rules that already use the template. A schedule is a cron expression or period-end offsets: signed days from the end of each month, fiscal quarter or fiscal year, at a fire time in the rule's time zone. A rule sends only while its `isActive` is true; JSON that leaves `isActive` out saves an inactive rule.
+
+A rule whose template has the notification type **Data Feed Changes** must be Scheduled. Each send lists the input values and narratives a data feed changed or cleared in the rule's scope since the previous send. It goes to the Data Owners in scope (see Data Permission) and, when `notifyReplacedValueSavers` is true (the default), once to the person whose value the feed replaced. `* * * * *` sends every minute. A schedule with more than 120 days between sends is refused, because changes are kept for 120 days; a summary has the same limit.
+
+Recipe: [Set Up a Notification Rule](../recipes/configuration/set-up-notification-rule.md).
 
 **CLI:**
 ```bash
 cap notifications rules list --json
 cap notifications rules get <id> --json
+cap notifications rules lint --file rule.json
+cap notifications rules create --file rule.json
 cap notifications rules runs <id> --json
 cap notifications rules recipients <id> --json
 cap notifications delivery-log list --rule <id> --json
@@ -343,7 +385,7 @@ cap notifications delivery-log list --rule <id> --json
 
 **Capstone Term:** Report Template (Spreadsheet Template)
 
-**Definition:** Defines the structure of a report—which metrics and computed values to display in a spreadsheet format. `showRowsWithValuesFilter` lets viewers switch between all rows and rows with values; when false, `showOnlyRowsWithValues` always applies. `showChangeRequests` marks cells with a pending change request, and `allowChangeRequestsToggle` gives viewers a Change Requests switch (both default false; completion reports refuse them). `showDataGroupingFilter` lets viewers regroup the rows by the levels in `allowedDataGroupingLevels`, in any order, and to move levels between rows and columns. `columnDataGroupingLevels` lists the grouping levels placed on columns (for example a column block per site, with discipline rows); empty means every level is on rows.
+**Definition:** Defines the structure of a report—which metrics and computed values to display in a spreadsheet format. `showRowsWithValuesFilter` lets viewers switch between all rows and rows with values; when false, `showOnlyRowsWithValues` always applies. `showOnlyOffTarget` shows only rows with a value its ranges colour Watch or Bad (while conditional formatting is on), and `showOffTargetFilter` lets viewers switch it. `showChangeRequests` marks cells with a pending change request, and `allowChangeRequestsToggle` gives viewers a Change Requests switch (both default false; completion reports refuse them). `showDataGroupingFilter` lets viewers regroup the rows by the levels in `allowedDataGroupingLevels`, in any order, and to move levels between rows and columns. `columnDataGroupingLevels` lists the grouping levels placed on columns (for example a column block per site, with discipline rows); empty means every level is on rows.
 
 **CLI:**
 ```bash
@@ -373,7 +415,7 @@ cap templates report-templates get <id> --json
 **Key Properties:**
 - `widgetType` - Visualization type (InfoCard, PieChart, XYChart, Table, TextBlock, Gauge)
 - `discipline` - Categorization for organization and permissions
-- `dataItems` - Array of metrics to display for metric-set widgets; TextBlock does not support data items and discovers metrics and narratives from text tokens (`[metric-guid]`, `{narrative-guid}`)
+- `dataItems` - Array of metrics to display for metric-set widgets; TextBlock does not support data items and discovers metrics and narratives from text tokens (`[metric-guid]`, `{narrative-guid}`, `{narrative-guid}#period`)
 - `dataRangeMode` - Static (a fixed window of period offsets), Dynamic (the viewer's periods), SelectedYear (the viewer's year up to their period; XY charts and tables) or SelectedYearToLatestData (the same, ending at the latest period with data; XY charts)
 - `dataInterval` - Monthly, Quarterly, Annual, etc.
 - `pieChartWidgetTemplateType` / `centerMode` / `sliceLabelMode` - PieChart-only display options for pie vs donut, donut center content (None, Static Text, Metric Value, Total, Percentage), and labels rendered on slices (label, value, percent)
@@ -381,6 +423,7 @@ cap templates report-templates get <id> --json
 - `pieShape` - PieChart-only: Full Circle (default) or Half Circle, the top half
 - `otherSliceMode` / `otherSliceThreshold` - PieChart-only: group small slices into one Other slice, by keeping the largest N (Top N, 2 to 20) or grouping slices below N% of the total (Below Percent, 1 to 25)
 - `dataGrouping`, `orgNodeRowSelectionMode`, `showOnlyRowsWithValues` - Table-only row grouping and table-wide display controls (at a leaf org node, Children and Descendants render the node itself)
+- `showOnlyOffTarget` / `allowOffTargetToggle` - List-table-only, both default false: show only rows with a value in a Watch or Bad range, and let the dashboard's Off target only switch change it
 - `showChangeRequests` / `allowChangeRequestsToggle` - Table-only, both default false: mark value cells with a pending change request, and let the dashboard's Change Requests switch hide those marks (the switch never shows marks a widget hides)
 - `metricDisciplineFilters`, `metricFrameworkFilters`, and metric/discipline/framework attribute filters - Table dynamic Metric Scope controls (a table ignores `metricTypeFilters`; `includedDataTypes` decides its metric types)
 - `showMetricValue`, `metricPropertyColumns`, `metricAttributeTypeIds` - Table current custom-column controls. `metricPropertyColumns` is a `MetricProperty` EnumDTO list (not `metricColumns`, which means metrics rendered as columns)
@@ -395,7 +438,7 @@ cap templates report-templates get <id> --json
 cap templates widget-templates list --json
 cap templates widget-templates get <id> --json
 cap templates widget-templates create --file widget.json --json
-cap reporting widgets pie-chart <id> --org-nodes <org-node-id> --data-interval month --periods "Jan 25" --json
+cap reporting widgets pie-chart <id> --org-nodes <org-node-id> --data-interval month --periods "Jan 2025" --json
 cap reporting widgets table <id> --org-nodes <org-node-id> --data-interval quarter --periods "Q1 FY 25" --json
 ```
 
@@ -427,12 +470,12 @@ cap templates dashboard-templates get <id> --json
 
 **Definition:** A template that projects the org hierarchy differently for specific reporting needs without duplicating data.
 
-**Roll Down on top-level groups:** A top-level group that is not anchored on a canonical org node of the same name (for example Coal in a template grouped only by Commodity Type) has no parent, so Roll Down inputs (targets, factors, limits) are blank on it, and so are the ratios and bands that use them. Additive metrics still add up. To give the groups those values, add an attribute with one value named after the canonical root (for example *Reporting Group* = `Mining Group`) set on the root, group by it first and by the pivot attribute second, and use the `HierarchyBelowGroupings` visibility mode: the groups then sit below the anchored root and inherit from it.
+**Roll Down on top-level groups:** A top-level group that is not anchored on a canonical org node of the same name (for example Coal in a template grouped only by Commodity Type) has no parent, so Roll Down inputs (targets, factors, limits) are blank on it, and so are the ratios and bands that use them. Additive metrics still add up. To give the groups those values, add an attribute with one value named after the canonical root (for example *Reporting Group* = `Mining Group`) set on the root, group by it first and by the pivot attribute second, and use the Hierarchy Below Groupings visibility mode (`"visibilityMode": { "id": 2 }`; the three modes are 0 Full Projected Hierarchy, 1 Grouping Nodes Only and 2 Hierarchy Below Groupings): the groups then sit below the anchored root and inherit from it.
 
 **CLI:**
 ```bash
 cap templates org-node-templates list --json
-cap templates org-node-templates get <id> --json
+cap templates org-node-templates get <id> --output-version 2 --json
 ```
 
 
@@ -488,7 +531,12 @@ cap masterdata org-node-attribute-types list --json
 ```bash
 cap auth tenants --json              # List accessible tenants
 cap auth switch-tenant <id>          # Change active tenant
+cap system tenants get <id> --json   # A tenant's fiscal year, periods, approval levels and members
 ```
+
+A tenant's **fiscal year start** (`firstMonth`) sets how quarters and years are counted; its **reporting periods**
+(`timePeriodTypes`) are the intervals people capture in. See
+[Create and Configure a Tenant](../recipes/configuration/create-tenant.md).
 
 
 ---
@@ -497,13 +545,13 @@ cap auth switch-tenant <id>          # Change active tenant
 
 **Capstone Term:** User
 
-**Definition:** A system user with authentication credentials and assigned roles/permissions.
+**Definition:** A person who signs in to the tenant, with roles, data permissions and template access. Recipe `manage-users.md`.
 
 **CLI:**
 ```bash
 cap security users get <id-or-email> --json
 cap security users download-excel -o users.xlsx
-cap security users upload-excel users.xlsx --json
+cap security users upload-excel -f users.xlsx --json
 ```
 
 
@@ -515,10 +563,8 @@ cap security users upload-excel users.xlsx --json
 
 **Definition:** A named set of feature permissions. Users are assigned roles that control what actions they can perform.
 
-**CLI:** (Planned)
-```bash
-cap security roles list --json
-```
+**CLI:** None. The CLI has no roles command; `cap security users get <id-or-email>` shows a user's roles. Roles are
+managed in the web app.
 
 
 ---
@@ -527,9 +573,13 @@ cap security roles list --json
 
 **Capstone Term:** Data Permission
 
-**Definition:** Controls which Org Nodes and Disciplines a user can view/edit. Combines with Roles for complete access control.
+**Definition:** Controls which Org Node and Discipline pairs a user can view, edit, validate or approve. A grant is always for an org node and a discipline together; it combines with Roles, which decide which screens and commands a user can use.
+
+A grant on an org node or discipline also covers every node below it, including nodes added or moved there later. Narrative text is the exception: viewing or editing it needs a grant on the exact site and discipline.
 
 The kinds are View, Edit, Data Validation, Change Request Approval and **Data Owner**. Data Owner grants no access: it marks who receives Data Feed Changes notifications, and the user still needs View or higher. The scope permission **All Data (Owner)** (`nxgn.capstone.data.owner.unrestricted`) marks a user as Data Owner everywhere; Data Scope Unrestricted does not include it. API keys cannot hold either. In the user workbook (`cap security users download-excel` / `upload-excel`), marks go in the **Data Owner Permissions** column; a workbook without that column keeps existing marks.
+
+Each Edit, Data Validation or Change Request Approval grant on an org node and discipline includes View there. Four "Authorize all" scopes grant one kind on every org node and discipline at once: All Data (View) (`nxgn.capstone.data.view.unrestricted`), All Data (Edit) (`nxgn.capstone.data.manage.unrestricted`), All Data Validation Levels (`nxgn.capstone.data.validation.unrestricted`) and All Change Request Validation Levels (`nxgn.capstone.data.change-request-validation.unrestricted`). Data Scope Unrestricted (`nxgn.capstone.data.scope.unrestricted`) holds all four. Only All Data (View) and All Data (Edit) open every value for viewing. `cap security users get` shows the nine Authorize all codes and whether each is granted; Data Scope Unrestricted shows as the four data codes granted. All Data (Owner) is a fifth box that only marks the user as Data Owner everywhere.
 
 
 ---
@@ -538,7 +588,7 @@ The kinds are View, Edit, Data Validation, Change Request Approval and **Data Ow
 
 **Capstone Term:** Data Source
 
-**Definition:** Configuration for ingesting data from external systems (SQL databases, accounting and payroll systems, REST pushes). MQTT is not an import source; Capstone only publishes to MQTT as a data export target.
+**Definition:** Connection for importing data from external systems: SQL Server and PostgreSQL databases, Xero and Sage Payroll. REST and Sage sources can be saved but import nothing. MQTT is not an import source; Capstone only publishes to MQTT as a data export target.
 
 **CLI:**
 ```bash
@@ -553,12 +603,13 @@ cap masterdata data-sources get <id> --json
 
 **Capstone Term:** Data Export
 
-**Definition:** Configuration for exporting Capstone data to external data warehouses or analytics platforms.
+**Definition:** A scheduled export of one tenant's values to a SQL Server or PostgreSQL data warehouse, or of the day's
+values to an MQTT broker.
 
-**CLI:** (Planned)
+**CLI:** No data-export commands. Set exports up in the web app (Master Data → Data Exports) or with its Excel upload.
+To see who changed an export and when:
 ```bash
-cap masterdata data-exports list --json
-cap masterdata data-exports get <id> --json
+cap system configuration-history list --type DataExport
 ```
 
 

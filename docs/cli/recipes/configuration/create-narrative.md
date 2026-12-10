@@ -166,8 +166,8 @@ cap model narratives list --json                   # it is listed
 cap model narratives ai-status <narrative-id>      # AI summary only: current, waiting, failed, paused
 ```
 
-To see text, enter a value ([Enter Data](../data-management/enter-data.md)) or wait for the feed or the AI, then
-`cap data narrative-values list`.
+To see text, write it ([Capture Narrative Text](../data-management/capture-narrative-text.md)) or wait for the feed or
+the AI, then `cap data narrative-values list`.
 
 ---
 

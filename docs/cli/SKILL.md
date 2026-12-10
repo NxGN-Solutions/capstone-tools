@@ -32,20 +32,21 @@ Capstone is a **data management platform** for organizations that need to consol
 | Unit, measurement, UoM | Unit of Measure | `masterdata units` | kWh, tonnes CO2e, litres, count |
 | Time period, date range, interval | Time Period | `data time-periods` | Day, Week, Month, Quarter, Year |
 | Raw data, submitted value | Input Value | `data input-values` | Actual captured data points |
-| Text response, commentary value | Narrative Value | `data narrative-values` | Draft/submit/validate approved text |
+| Text response, commentary value | Narrative Value | `data narrative-values` | Save, approve or reject captured text (no draft) |
 | Aggregated value, result, computed | Computed Value | `reporting computed-values` | Calculated/rolled-up values |
-| Dashboard chart, visualization | Widget | `reporting widgets` | Info Card, Pie Chart, XY Chart, TextBlock, Table, AI Summary, Gauge |
+| Dashboard chart, visualization | Widget | `reporting widgets` | `info-card`, `pie-chart`, `xy-chart`, `table`, `text-block`, `gauge`, `get-data` (AI Summary cards show through `reporting dashboards get-insights`) |
 | Chart configuration, widget setup | Widget Template | `templates widget-templates` | Defines widget data and display |
 | Dashboard layout, page configuration | Dashboard Template | `templates dashboard-templates` | Organizes widgets into sections |
 | Data entry form, capture sheet | Capture Template | `templates capture-templates` | Defines data entry structure |
 | Report layout, spreadsheet template | Report Template | `templates report-templates` | Defines report structure |
 | Alternate org view, virtual structure | Org Node Template | `templates org-node-templates` | Projects org structure differently |
-| External connection, integration | Data Source | `masterdata data-sources` | SQL, Xero, Sage Payroll, REST integrations |
-| Edit request, correction request | Change Request | `data change-requests` | Audit-tracked data modifications |
+| External connection, integration | Data Source | `masterdata data-sources` | SQL Server, PostgreSQL, Xero and Sage Payroll imports |
+| Edit request, correction request | Change Request | `data change-requests` | Audit-tracked data modifications; recipes `raise-change-request.md` and `review-approvals.md` |
 | Locked text correction request | Change Request | `data change-requests` | Governed edits for locked input or narrative values |
-| Period freeze, lock, close period | Data Lock | `data data-lock` | Prevents changes to locked periods |
-| Account, person, login | User | `security users` | System user with permissions |
-| Organization, company, client | Tenant | `auth tenants` | Isolated data environment |
+| Value history, audit trail, who changed this value | Data Change | `data changes list` | Value changes, locks and validation decisions, with who and how; recipe `review-data-changes.md` |
+| Period freeze, lock, close period | Data Lock | `data data-lock` | Prevents changes to locked periods; recipe `close-reporting-period.md` |
+| Account, person, login | User | `security users` | Person with roles, data permissions and template access; recipe `manage-users.md` |
+| Organization, company, client | Tenant | `auth tenants`, `system tenants` | Isolated data environment |
 | Language, translation | Localisation | `auth languages` | Multi-language support |
 | Override, exception, location-specific | Metric Override | `model input-overrides`, `model calculation-overrides` | Unit, precision and bands (inputs also the two capture flags) at one org node only; never the formula |
 | Custom field, metadata, tag | Attribute Type | `* *-attribute-types` | Custom attributes for entities |
@@ -75,7 +76,7 @@ almost always trace back to auth/tenant, not missing data — so do this first:
 ```bash
 cap config set api-url <URL>   # 1. Point at the Capstone server (ask the user for the URL)
 cap auth login                 # 2. Identity OIDC login (opens browser; --device for SSH; --no-browser prints a URL and must keep the process running until callback)
-cap auth whoami                # 3. Confirm identity, current tenant, and accessible tenants
+cap auth whoami                # 3. Confirm who you are and the current tenant
 ```
 
 If anything looks wrong, run `cap status` and `cap auth doctor` (see
@@ -87,7 +88,9 @@ If anything looks wrong, run `cap status` and `cap auth doctor` (see
 cap auth whoami
 ```
 
-Returns your username, tenant, and accessible tenants.
+Shows how you are signed in and your current tenant. With OAuth it reads your saved login only
+(email, username, tenant, token expiry) and makes no API call; with an API key it asks the API for the key's tenant.
+List the tenants you can switch to with `cap auth tenants`.
 
 ### Automation Error Contract
 
@@ -144,8 +147,9 @@ cap data time-periods list --data-interval year --json    # Annual periods
 ### Get Actual Data
 
 ```bash
-# Input values (requires capture template + data-interval + periods)
+# Input values (capture template + data-interval; narrow with --periods or --date-from/--date-to)
 cap data input-values list --template <id> --data-interval quarter --periods "Q1 FY 25" --json
+cap data input-values list --template <id> --data-interval month --date-from 2025-01-01 --date-to 2025-03-31 --json
 
 # Computed values
 cap reporting computed-values list \
@@ -188,9 +192,12 @@ Read the Modelling Rules and Engine Evaluation Order in [reference/model-buildin
 
 For standard tasks, use recipes. They encode best practices and reduce errors.
 
-**See:** [recipes/README.md](./recipes/README.md) for the recipe index.
+**See:** [recipes/README.md](./recipes/README.md) for the recipe index. To build a capture or report template, follow
+[create-capture-or-report-template.md](./recipes/configuration/create-capture-or-report-template.md): sample, lint,
+resolve-content, create, then verify the data. To build another org structure from attribute filters and groupings, follow
+[create-org-node-template.md](./recipes/configuration/create-org-node-template.md).
 
-**Dashboard styling:** follow the [Dashboard Design System](./reference/dashboard-design-system.md). Never add accents (`accentColor`, `accentSide`, `accentWidth`) to the header, tabs, sections, cards, text blocks or other widgets unless the user asks for accents on that kind of element.
+**Dashboard styling:** follow the [Dashboard Design System](./reference/dashboard-design-system.md). Never add accents to the header, tabs, sections, cards, text blocks or other widgets unless the user asks for accents on that kind of element. Set the dashboard's look through its header, tab strip and section fields (accents there are `accentColor` and `accentWidth`); `accentSide` belongs to widget templates only.
 
 ### When to Use Recipes vs Commands
 
@@ -201,8 +208,13 @@ For standard tasks, use recipes. They encode best practices and reduce errors.
 | "What's trending with..." | Recipe: find-trends |
 | "Create a metric for..." | Recipe: create-metric |
 | "Add a narrative / commentary for..." | Recipe: create-narrative |
+| "Set up GRI 2024", "add a new reporting standard" | Recipe: build-framework |
+| "Add a new site under...", "move Operation 3 to..." | Recipe: build-org-structure |
 | "Use gallons at Site B", "doesn't apply at our offices" | Recipe: set-site-overrides-and-exclusions |
 | "Enter this month's data..." | Recipe: enter-data |
+| "Write the commentary for March...", "approve the narrative" | Recipe: capture-narrative-text |
+| "Approve this month's data in one go" | Recipe: bulk-validate-data |
+| "Lock last quarter", "close the period" | Recipe: close-reporting-period |
 | "Style/customize an Info Card..." | Recipe: configure-info-card-styles (no accents unless the user asks for them) |
 | "Show a KPI against its ranges on a dial..." | Recipe: configure-gauge-styles (one metric, one site) |
 | "List all metrics" | Direct: `cap model metrics list` |
@@ -235,12 +247,14 @@ status, run `cap schema --json` or read [reference/commands.md](./reference/comm
 | `model` | Metric, input, calculation, narrative definitions | `metrics list/get`, `inputs *`, `calculations *`, `narratives *`, `*-overrides *`, `formula-validation validate` |
 | `masterdata` | Org nodes, disciplines, frameworks, units, data sources | `org-nodes *`, `disciplines *`, `frameworks *`, `units *`, `data-sources *` |
 | `templates` | Capture/report/widget/dashboard configuration | `capture-templates *`, `report-templates *`, `widget-templates *`, `dashboard-templates *`, `lookups get` |
-| `data` | Captured values, narratives, change requests, locks | `time-periods list`, `input-values *`, `narrative-values *`, `change-requests *`, `data-lock lock|unlock` |
-| `reporting` | Computed values and dashboard/widget output | `computed-values list/query/audit`, `widgets info-card/pie-chart/xy-chart/table`, `dashboards get-data/get-insights` |
+| `data` | Captured values, narratives, change requests, locks | `time-periods list`, `availability`, `input-values *`, `narrative-values *`, `change-requests *`, `changes list`, `data-lock lock|unlock` |
+| `reporting` | Computed values and dashboard/widget output | `computed-values list/query/audit/download-excel/download-document`, `widgets info-card/pie-chart/xy-chart/table/gauge/text-block/get-data`, `dashboards get-data/get-insights/header/download-document` |
 | `security`, `system` | User Excel import/export and tenant administration | `security users get/download-excel/upload-excel`, `system tenants *`, `system tenants fiscal-config update`, `system tenants ai-config get/set/test/remove-key/models/usage` |
 | `notifications` | Notification template and rule administration, and what a rule sent | `notifications templates create/get/list/save/delete/download-excel/upload-excel/tokens/lint`, `notifications rules create/get/list/save/delete/download-excel/upload-excel/lint/runs/recipients`, `notifications delivery-log list/download-excel` |
 
-Most reporting commands require `--data-interval` and `--periods`. Type-specific
+Most reporting commands require `--data-interval` and `--periods`; `computed-values query` and `audit` default to
+`--data-interval month` and the last 4 periods of the tenant's calendar (`--period-count`; these can be future periods with no values), and widget commands do not need `--data-interval` (a
+widget that fixes its interval reads at its own; a following widget's interval is only the default). Type-specific
 widget commands use `--org-nodes` (plural). `widgets get-data` is the legacy CSV
 compatibility path with singular `--org-node`; prefer `computed-values` or typed
 widget commands for automation-safe checks.
@@ -299,16 +313,15 @@ has one entry, `excel-upload`: bulk loading, backup/restore, and bulk edits all
 go through `download-excel` / `upload-excel` with row/cell diagnostics. Create or
 update a single item with `create --file` or `save --file`.
 
-Masterdata and model commands take the workbook positionally; template commands
-take it with `-f`:
+Every upload takes the workbook as a bare path (`-f` and `--file` work too):
 
 ```bash
 cap model inputs upload-excel inputs.xlsx --json
 cap model calculations upload-excel calculations.xlsx --json
 cap masterdata org-nodes upload-excel org-nodes.xlsx --json
 cap masterdata units upload-excel units.xlsx --json
-cap templates widget-templates upload-excel -f widget-templates.xlsx --json
-cap templates dashboard-templates upload-excel -f dashboard-templates.xlsx --json
+cap templates widget-templates upload-excel widget-templates.xlsx --json
+cap templates dashboard-templates upload-excel dashboard-templates.xlsx --json
 ```
 
 For backup and restore, use the same Excel `download-excel` / `upload-excel`
@@ -340,11 +353,11 @@ cap data input-values list \
 ```
 3. Validate capture surface area (row count):
 ```bash
-jq '[.gridRows[] | select(.isDataRow==true)] | length' /tmp/capture-check.json
+jq '[.rows[] | select(.isDataRow==true)] | length' /tmp/capture-check.json
 ```
 4. Validate metric scope (no unintended rows):
 ```bash
-jq -r '[.gridRows[] | select(.isDataRow==true) | .name] | unique' /tmp/capture-check.json
+jq -r '[.rows[] | select(.isDataRow==true) | .name] | unique' /tmp/capture-check.json
 ```
 5. If rows are noisy, tighten template filters in this order:
 - constrain `Org Nodes`
@@ -375,7 +388,7 @@ permissions — not just that data is missing.
 ```bash
 cap status          # auth status, tenant, API endpoint at a glance
 cap auth doctor     # diagnose authentication state + print recovery commands
-cap auth whoami     # confirm username, current tenant, accessible tenants
+cap auth whoami     # confirm username and current tenant (cap auth tenants lists the others)
 ```
 
 `cap auth doctor` is the auth-recovery entry point; follow the recovery

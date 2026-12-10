@@ -131,7 +131,7 @@ SUM([A], [B], [C])                Sum of values
 **MCP Tools:**
 - `data_timePeriods_list` — List available periods for a given interval
 
-**Resource:** `capstone://data/availability` — Which periods have data.
+**Resource:** `capstone://data/availability` — Which day periods have data. For months, quarters or years, call `data_availability` with `dataInterval`.
 
 **Period name formats:**
 | Interval | Example Names |
@@ -140,7 +140,7 @@ SUM([A], [B], [C])                Sum of values
 | Week | `(W5) Jan 26 2026` |
 | Month | `Jan 2026` |
 | Quarter | `Q1 FY 25` |
-| Year | `FY 2025` |
+| Year | `FY 25` |
 
 ---
 
@@ -148,7 +148,10 @@ SUM([A], [B], [C])                Sum of values
 
 **Capstone Term:** Validation Level
 
-**Definition:** Multi-level approval workflow for data quality assurance. Each Input Value progresses through validation levels before being "approved."
+**Definition:** Multi-level approval workflow for data quality assurance. Each input value and narrative value
+progresses through the tenant's validation levels before being "approved." MCP tools read statuses only; approving
+or rejecting, one value or in bulk, is done in the app or the CLI. `data_changes_list` with `view` `validation`
+lists who approved or rejected which values, when and why.
 
 **Validation Status Values:**
 
@@ -169,7 +172,26 @@ SUM([A], [B], [C])                Sum of values
 
 **Definition:** An audit-tracked request to modify locked or validated data. Change Requests require approval and maintain complete history.
 
-**MCP Tools:** Not available in MCP v1 — use the CLI for change request workflows.
+**MCP Tools:** `data_changeRequests_list` lists requests and what waits for you, read-only. Raising and deciding change requests happen in the CLI or the app.
+
+---
+
+### Value History / Audit Trail / Who Changed This Value
+
+**Capstone Term:** Data Change
+
+**Definition:** One row of the Data Change Log: an input or narrative value added, updated, cleared or submitted, a
+data lock or unlock, or a validation decision (approved, rejected or auto-validated). Each row says when, who, how
+(capture sheet, Excel upload, CLI, API key, import, change request, data locks, AI summary or a setup change), the
+value before and after, and the value's validation status after. Rows are never edited. Setup changes (a metric's
+formula, a template) are configuration history, not data changes.
+
+**Decided via:** how a validation decision was made: Capture sheet (one value in the grid), Bulk validation, Change
+request, or Auto-validation (the system approved it when the value was saved); Unknown for an
+older decision that does not say.
+
+**MCP Tools:** `data_changes_list` lists data changes (`view` `changes`) or decisions (`validation`, `rejected`),
+read-only. The CLI equivalent is `cap data changes list`.
 
 ---
 
@@ -179,7 +201,8 @@ SUM([A], [B], [C])                Sum of values
 
 **Definition:** Prevents modifications to data within a specified time period and org scope. Used for audit assurance.
 
-**MCP Tools:** Not available in MCP v1 — use the CLI for data lock operations.
+**MCP Tools:** Locking and unlocking are not in MCP — use the CLI. `data_changes_list` with `how` `DataLocks` lists
+who locked or unlocked what, and when.
 
 ---
 
@@ -195,7 +218,7 @@ SUM([A], [B], [C])                Sum of values
 - `data_computedValues_list` — Query values through a report template's filter lens
 - `reporting_dashboards_getData` — Get all widget data for a dashboard as CSV
 
-**Important:** Computed values require a `templateId` (report template). The template's filters (discipline, metric type, framework) determine which metrics appear in the output.
+**Important:** `data_computedValues_list` needs a `templateId` (report template) or an inline `templateJson`; the template's row types (inputs, calculations, narratives), its picked metrics or, without picks, its discipline and framework filters determine which metrics appear in the output. `data_computedValues_query` needs neither: pass metric IDs.
 
 ---
 
@@ -203,7 +226,7 @@ SUM([A], [B], [C])                Sum of values
 
 **Capstone Term:** Widget
 
-**Definition:** A visual representation of data. Five data widget types exist:
+**Definition:** A visual representation of data. Six data widget types exist, plus the AI Summary (`apps_widget_aiSummary`):
 
 | Type | Best For | MCP Tool |
 |------|----------|----------|
@@ -212,6 +235,7 @@ SUM([A], [B], [C])                Sum of values
 | XYChart | Time series, trends, multi-metric comparison | `apps_widget_xyChart` |
 | Table | Tabular metric rows and formatted values | `apps_widget_table` |
 | Gauge | One KPI at one site against its ranges, on a dial | `apps_widget_gauge` |
+| TextBlock | Commentary with resolved metric and narrative tokens | `apps_widget_textBlock` |
 
 **MCP Apps:** Use `apps_widget_*` tools to render interactive visualizations directly in the conversation.
 
@@ -258,6 +282,9 @@ SUM([A], [B], [C])                Sum of values
 | 4 | Min | Minimum value across periods |
 | 5 | Max | Maximum value across periods |
 
+Narrative text rolls up separately, by each narrative's Across Sites, Finer Periods and Coarser Periods settings, in
+the background; `data_narrative_aggregation_status` shows whether it has caught up.
+
 **Common Patterns:**
 
 | Metric Type | Org Agg | Time Agg | Example |
@@ -292,13 +319,13 @@ SUM([A], [B], [C])                Sum of values
 
 **Capstone Term:** Report Template (Spreadsheet Template)
 
-**Definition:** Defines which metrics appear in computed value queries. Acts as a filter lens — its discipline, metric type, and framework filters determine which metrics are visible.
+**Definition:** Defines which metrics appear in computed value queries. Acts as a filter lens — its row types, picked metrics and discipline and framework filters determine which metrics are visible.
 
 **MCP Tools:**
 - `templates_reports_list` — List report templates
 - `templates_reports_get` — Get template configuration
 
-> **Important:** New metrics automatically appear in a report template's output if they match its filter criteria. You don't need to explicitly add metrics to templates.
+> **Important:** A template without a picked list of metrics shows new metrics automatically when they match its row types and filters. A template that picks its metrics shows only those: add new metrics to it explicitly. Check with `templates_reports_resolve_content`.
 
 ---
 
@@ -315,10 +342,16 @@ SUM([A], [B], [C])                Sum of values
 | 0 | InfoCard | Single KPI value with optional comparison |
 | 1 | PieChart | Part-to-whole relationships, breakdowns |
 | 2 | XYChart | Time series, trends, multi-metric comparison |
+| 3 | AISummary | Generated findings for a dashboard section or picked metrics |
+| 4 | Table | Tabular metric rows and formatted values |
+| 6 | TextBlock | Title, subtitle, description and footnote text with tokens |
 | 7 | Gauge | One metric at one site on a dial of its ranges |
 
 **MCP Tools:**
 - `templates_widgets_list` — List widget templates
+- `templates_widgets_get` — Get a widget template's JSON config
+- `templates_widgets_create`, `templates_widgets_save`, `templates_widgets_delete` — Create, update and delete widget templates
+- `templates_widgets_lint`, `templates_widgets_preview` — Check or render a widget template without saving it
 
 ---
 
@@ -373,10 +406,10 @@ SUM([A], [B], [C])                Sum of values
 
 **Capstone Term:** User
 
-**Definition:** A system user with authentication credentials and assigned roles/permissions.
+**Definition:** A person who signs in to the tenant, with roles, data permissions and template access.
 
 **MCP Tools:**
-- `auth_whoami` — Current user identity and permissions
+- `auth_whoami` — Current user identity, tenant, roles and counts of directly granted templates
 
 ---
 
@@ -394,9 +427,15 @@ SUM([A], [B], [C])                Sum of values
 
 **Capstone Term:** Data Permission
 
-**Definition:** Controls which Org Nodes and Disciplines a user can view/edit. Combines with Roles for complete access control.
+**Definition:** Controls which Org Node and Discipline pairs a user can view, edit, validate or approve. A grant is always for an org node and a discipline together; it combines with Roles, which decide which screens and commands a user can use.
+
+A grant on an org node or discipline also covers every node below it, including nodes added or moved there later. Narrative text is the exception: viewing or editing it needs a grant on the exact site and discipline.
 
 The kinds are View, Edit, Data Validation, Change Request Approval and **Data Owner**. Data Owner grants no access: it marks who receives Data Feed Changes notifications (a scheduled mail of the values data feeds changed or cleared), and the user still needs View or higher. The scope permission **All Data (Owner)** marks a user as Data Owner everywhere; Data Scope Unrestricted does not include it.
+
+**MCP Tools:** None. MCP can neither read nor change data permissions; every MCP tool that returns data is already filtered to the signed-in user's permissions.
+
+Each Edit, Data Validation or Change Request Approval grant on an org node and discipline includes View there. Four "Authorize all" scopes grant one kind on every org node and discipline at once: All Data (View), All Data (Edit), All Data Validation Levels and All Change Request Validation Levels (Data Scope Unrestricted holds all four). Only All Data (View) and All Data (Edit) open every value for viewing. All Data (Owner) is a fifth box that only marks the user as Data Owner everywhere.
 
 ---
 
@@ -404,7 +443,7 @@ The kinds are View, Edit, Data Validation, Change Request Approval and **Data Ow
 
 **Capstone Term:** Data Source
 
-**Definition:** Configuration for ingesting data from external systems (SQL databases, accounting and payroll systems, REST pushes).
+**Definition:** Connection for importing data from external systems: SQL Server and PostgreSQL databases, Xero and Sage Payroll. REST and Sage sources can be saved but import nothing.
 
 **MCP Tools:** Not available in MCP v1 — use the CLI for data source operations.
 
@@ -414,9 +453,11 @@ The kinds are View, Edit, Data Validation, Change Request Approval and **Data Ow
 
 **Capstone Term:** Data Export
 
-**Definition:** Configuration for exporting Capstone data to external data warehouses or analytics platforms.
+**Definition:** A scheduled export of one tenant's values to a SQL Server or PostgreSQL data warehouse, or of the day's
+values to an MQTT broker.
 
-**MCP Tools:** Not available in MCP v1 — use the CLI for data export operations.
+**MCP Tools:** No data-export tools, and none in the CLI either. Exports are set up in the web app. To see who changed
+an export and when, use `system_configuration_history_list` with `itemType` `DataExport`.
 
 ---
 

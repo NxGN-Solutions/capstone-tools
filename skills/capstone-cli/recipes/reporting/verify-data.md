@@ -26,8 +26,8 @@ Before starting, Claude should know:
 
 | I want to... | Command | Key Flags |
 |--------------|---------|-----------|
-| Check a **single widget template** has data | `cap reporting widgets get-data` | `--org-node`, `--periods` (auto-detects interval) |
-| Check a widget with **typed output** (JSON structure) | `cap reporting widgets info-card\|pie-chart\|xy-chart\|table` | `--org-nodes`, `--data-interval`, `--periods` |
+| Check a **single widget template** has data | `cap reporting widgets get-data` | `--org-node`, `--periods` (`--data-interval` optional) |
+| Check a widget with **typed output** (JSON structure) | `cap reporting widgets info-card\|pie-chart\|xy-chart\|table\|gauge\|text-block` | `--org-nodes`, `--periods` (`--data-interval` optional) |
 | Check **all widgets on a dashboard** at once | `cap reporting dashboards get-data` | `--org-node`, `--data-interval`, `--periods` |
 | Check **computed values** via report template filter | `cap reporting computed-values list` | `--template`, `--data-interval`, `--periods` |
 | **Download** computed values as Excel | `cap reporting computed-values download-excel` | `--template`, `--data-interval`, `--periods`, `-o file.xlsx` |
@@ -42,7 +42,7 @@ Before starting, Claude should know:
 
 **Purpose:** Confirm a widget template returns data for the expected metrics and org nodes.
 
-**Best command: `widgets get-data`** — auto-detects the data interval from the template, returns CSV for easy reading.
+**Best command: `widgets get-data`** — returns CSV for easy reading; the interval comes from the widget unless you set one.
 
 ```bash
 cap reporting widgets get-data <widget-template-id> \
@@ -51,7 +51,7 @@ cap reporting widgets get-data <widget-template-id> \
   --json
 ```
 
-> **Key advantage:** You don't need to specify `--data-interval` — the command reads the widget template's configured interval automatically. Just provide `--periods` with the period names matching that interval.
+> **Interval:** `--data-interval` is optional. A widget that fixes its interval always reads at its own; a widget that follows the dashboard reads at the interval you pass, else at its own default, else at the finest period type in `--periods`. Pass `--periods` names that match that interval.
 
 **What to check:**
 - Metric names appear in the output
@@ -104,10 +104,48 @@ cap reporting widgets table <widget-template-id> \
   --json
 ```
 
-> **Note:** Type-specific commands use `--org-nodes` (plural, comma-separated) and require `--data-interval`. The `get-data` command uses `--org-node` (singular) and auto-detects the interval.
+> **Note:** Type-specific commands use `--org-nodes` (plural, comma-separated); the `get-data` command uses `--org-node` (singular). `--data-interval` is optional for all of them, with the interval rule above.
 > XY chart JSON includes `categoryAxes`, `valueAxes`, `chartSeries[].renderConfig`, authorized `chartSeries[].metricMetadata`, `styleMetadata`, `diagnostics`, `warnings`, and `noData`; use those fields to verify rendered chart behavior instead of parsing series titles.
 >
 > A Static XY chart whose series end at different offsets (a comparison series, such as the same quarters a year earlier) lays them over each other: `categoryAxes[0].categoryValues` then reads `Q1 FY 26 · Q1 FY 25`, and the comparison series' value at that category is its Q1 FY 25 value.
+
+#### Gauge
+
+A gauge reads at **one** site; more than one `--org-nodes` id is refused ("A gauge shows one site").
+
+```bash
+cap reporting widgets gauge <widget-template-id> --org-nodes <org-node-id> --periods "Mar 2026"
+```
+
+Text output prints the value (with `(off the scale)` when it passes a set end of the scale), `Range:` (the range it
+reads in), `Distance:` (to the nearest range edge, such as `0.03 above 2.00`), `Shape:`, a `Scale:` line and a table of
+the range arcs (From, To, Colour). `No metric: the gauge has no row to read.` means the template has no metric row.
+Check that the range name matches the metric's ranges at that site.
+
+#### Text block
+
+```bash
+cap reporting widgets text-block <widget-template-id> --org-nodes <org-node-id> --periods "Mar 2026" --json
+```
+
+Check each slot's resolved text and its token spans: a metric token shows its formatted value, a narrative token the
+narrative text. Narrative tokens resolve only for one site; with several `--org-nodes` they read "Select a single org
+unit". Warnings name each metric with no value for the period. `get-data` refuses a text block: it has no data rows.
+
+#### Table: matrix
+
+A matrix table places each metric by its row and column attribute values. With the widget's formatting on, the text
+output leaves out the rows and columns with nothing off target (no Watch or Bad value), as the dashboard does, and ends
+with a line naming them: `Not shown, all clear: Site C · Water.` If every cell is clear it says `Every <row> and
+<column> is all clear for <period>.` To see every value, use `--json` (it holds every row and column). A line such as
+`2 metric(s) carry no value of one of the matrix's attributes, so have no cell.` means those metrics need the attribute
+values set before they can appear.
+
+#### Table: against target
+
+A table with against target on adds `Target`, `Variance` and `Reading` columns and a line after the table:
+`Against target, FY 26. Scale: shared, 0 – 4` (or `Scale: own per row`). Check each data row's Reading (Good, Watch or
+Bad) against the metric's ranges or target metric; group and total rows leave the three columns blank.
 
 For Table widgets, use both paths when validating full functionality: `widgets table` verifies the dashboard render contract, while `widgets get-data` verifies the legacy CSV compatibility output.
 
@@ -191,6 +229,8 @@ cap reporting computed-values list \
 | `--framework-nodes <id>` | Filter to specific framework |
 | `--metric-types input` | Show only input metrics |
 | `--metric-types calculation` | Show only calculated metrics |
+| `--metric-types narrative` | Show only the comments (narratives), on a template that includes them |
+| `--metric-types input,calculation` | Show the figures without the comments |
 
 **Download as Excel:** this gives the report view as the viewer's Download → Excel does: one sheet with the title and header lines, then the report's own rows, group headings and columns, values as numbers. A capture or validation progress template downloads the same way, with its figures and totals.
 ```bash
@@ -231,7 +271,7 @@ cap data time-periods list --data-interval month --json
 cap data time-periods list --data-interval quarter --json
 ```
 
-Period names are what you pass to `--periods`. For daily intervals, these are dates like `2026-01-20`. For monthly, names like `Jan 2026`. For quarterly, `Q1 FY 2026`.
+Period names are what you pass to `--periods`. For daily intervals, these are dates like `2026-01-20`. For monthly, names like `Jan 2026`. For quarterly, `Q1 FY 26`. For yearly, `FY 26`.
 
 ---
 
@@ -248,7 +288,7 @@ cap masterdata org-nodes list --json
 cap data time-periods list --data-interval day --json
 # → Recent: 2026-01-20, 2026-01-21, 2026-01-22
 
-# Verify widget data (auto-detects daily interval from template)
+# Verify widget data (the template reads daily, so no --data-interval is needed)
 cap reporting widgets get-data <id> \
   --org-node <id> \
   --periods "2026-01-20,2026-01-21,2026-01-22" \

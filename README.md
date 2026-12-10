@@ -111,6 +111,24 @@ structural template issues.
 
 ## Breaking Changes
 
+### Master data `get --json` prints the save shape
+
+`get --json` for frameworks, disciplines, org nodes, units, data sources and the
+org node, discipline, framework and metric attribute types now prints each
+field as `save` takes it, so the output can be edited and saved back. Fields
+that were names are now objects with an `id`:
+
+| Field | Was | Now | Name in jq |
+|---|---|---|---|
+| `parent` (frameworks, disciplines, org nodes) | `"GRI 303"` | `{ "id", "name" }` | `.parent.name` |
+| `orgNodeTemplate`, `referenceNode` (org nodes) | a name | `{ "id", "name" }` (`referenceNode` adds `path`) | `.orgNodeTemplate.name` |
+| `values` (attribute types) | `["Critical", …]`, ids in `valueDetails` | `[{ "id", "name" }]`; `valueDetails` is gone | `[.values[].name]` |
+| `symbolPosition` (units) | `"Suffix"` | `{ "id", "name" }` | `.symbolPosition.name` |
+| `conversions[].destination`, `conversionFactorMetric` (units) | a name | `{ "id", "name" }` | `.conversions[].destination.name`, `.conversionFactorMetric.name` |
+| `dataSourceType` (data sources) | `"SQLServer"` | `{ "id", "name" }` | `.dataSourceType.name` |
+
+`list --json` is unchanged; attribute type lists still carry `valueDetails`.
+
 ### Notification template save errors and fields
 
 A refused notification template save (`POST Notifications/Templates`) now
@@ -125,23 +143,14 @@ the Excel sheet ignores an `Is Default` column. The Excel headers are now
 headers are still read. New commands: `cap notifications templates tokens`
 and `cap notifications templates lint` (exit code `2` on errors).
 
-### Tenant delete force semantics
+### Tenant commands
 
-`cap system tenants delete --force` now uses the async force-delete operation
-contract. The CLI calls the preview endpoint, prints row counts and blockers,
-starts an operation with the preview confirmation phrase, then watches operation
-status until terminal state or `--timeout-seconds`.
-
-`--force` no longer sends `DELETE System/Tenants` with `force: true`. Direct API
-callers must use `POST System/Tenants/Delete/Preview` and
-`POST System/Tenants/Delete/Operations`; the legacy force flag is rejected.
-
-If the watch times out, the server-side operation continues. Resume with:
-
-```bash
-cap system tenants delete-status <operation-id> --json
-cap system tenants delete-watch <operation-id> --timeout-seconds 600
-```
+`cap system tenants delete` deletes a tenant and all its data in one step, with
+no force option or background operation; it refuses the tenant you are signed in
+to. `create` and `save` accept the `get --json` output as it is, and
+`schema`/`sample` list the who-can-join fields (`provisioningMode`,
+`autoLinkPolicy`, `domainAllowlist`, `defaultRoleTemplate`). See the recipe
+`docs/cli/recipes/configuration/create-tenant.md`.
 
 ## MCP Quick Start
 
@@ -203,4 +212,4 @@ These downloads and documents are distributed under the [Capstone Tools Distribu
 
 For help, use your Capstone implementation, support, or account contact. Security reporting guidance is in [SECURITY.md](SECURITY.md), and support request guidance is in [SUPPORT.md](SUPPORT.md).
 
-Last updated: `2026-12-03T14:23:04Z`
+Last updated: `2026-12-10T11:44:05Z`

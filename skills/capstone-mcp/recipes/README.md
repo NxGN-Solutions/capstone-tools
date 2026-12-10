@@ -70,11 +70,11 @@ These CLI recipes don't have MCP equivalents yet. Use the [CLI](../../capstone-c
 |------------|---------------|
 | Dashboard Comparison | Requires period selection UI |
 | Deep Dashboard Analysis | Complex cross-metric correlation (deferred) |
-| Create Metric Wizard | v1 is read-only |
-| Create Widget Template | v1 is read-only |
+| Create Metric Wizard | No MCP tool creates metrics; use the CLI |
+| Create Widget Template | No MCP recipe; use `templates_widgets_create`, `templates_widgets_save`, `templates_widgets_lint` and `templates_widgets_preview` directly |
 | Enter Data | Use `data_inputValues_save` directly |
 | Bulk Import Data | Excel operations deferred |
-| Review Approvals | Change request workflow deferred |
+| Review Approvals | List with `data_changeRequests_list` (read-only); decide in the CLI or the app |
 
 ---
 

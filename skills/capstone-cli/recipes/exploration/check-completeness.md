@@ -1,6 +1,6 @@
 # Recipe: Check Data Completeness
 
-> Identify missing data that needs to be captured.
+> Find out how much of the expected data is captured and validated, and who must act on the rest.
 
 ## When to Use
 
@@ -12,195 +12,156 @@
 ## Required Context
 
 Before starting, Claude needs:
-- [ ] **Period** — Which time frame to check
-- [ ] **Scope** — All metrics or specific discipline
-- [ ] **Locations** — All or specific org nodes
+- [ ] **Period** — Which months, quarters or years to check
+- [ ] **Measure** — Captured only, or captured and validated
+- [ ] **Locations** — All sites, or specific ones
+
+## Why not count by hand
+
+Do not multiply sites × inputs × periods and compare it with the values you find. Capstone already counts progress, and
+its count follows rules a hand count misses: an input or narrative is expected only where capture is required at that
+exact site (a site override wins) and not excluded there, only for periods of the item's own interval that have
+ended, and from the workspace's first year on. A Roll Down input can take its value from a site above. A progress
+report applies all of this, over exactly the data you may view.
 
 ---
 
 ## Step-by-Step
 
-### Step 1: Define Expected Data Points
+### Step 1: Find a progress template
 
-**Get all possible combinations:**
+A progress template is a report template whose measure is **Capture completion** (1) or **Validation completion** (2).
+The list does not show the measure, so read each likely template:
 
 ```bash
-cap masterdata org-nodes list --json   # Leaf nodes (entry points)
-cap model inputs list --json           # Input metrics
-cap data time-periods list --data-interval month --json # Periods in range
+cap templates report-templates list --json       # full ids and names (the table shortens ids)
+cap templates report-templates get <id>          # look at the "Measure" line: Capture or Validation
 ```
 
-**Calculate expected:**
-```
-Expected = Leaf Org Nodes × Input Metrics × Periods
-```
+**None exists?** Make one from the sample, set its measure, check it, then create it:
 
----
-
-### Step 2: Resolve Report Template
-
-**Purpose:** Find a report template that covers the completeness check.
-
-**Command:**
 ```bash
-cap templates report-templates list --json
+cap templates report-templates sample --json | jq '.payload
+  | .name = "Capture progress"
+  | .measure = {"id": 1}
+  | .includedDataTypes = [{"id": 0}, {"id": 2}]
+  | .metricTypes = []
+  | .spreadsheetTemplateMetrics = []
+  | .showMetricsInColumns = false
+  | .showOnlyRowsWithValues = false
+  | .showRowsWithValuesFilter = false
+  | .allowMultiTimePeriodSelect = true' > progress.json
+cap templates report-templates lint --file progress.json
+cap templates report-templates create --file progress.json
 ```
 
----
+The template is the sample's `payload`. Measure 1 counts capture, 2 validation. Row types 0 and 2 are inputs and
+narratives (calculations are never counted). An empty `spreadsheetTemplateMetrics` takes every input and narrative;
+the sample's placeholder metric would be refused. Several periods can be picked at once, as a progress report needs.
+Creating needs template manage rights: if it is refused, ask an administrator for a progress template rather than
+counting by hand.
 
-### Step 3: Get Actual Data Points
+`lint` names every layout rule the template breaks (see [Report templates](../../reference/commands.md#report-template-progress)
+for the progress layout).
 
-**Command:**
+### Step 2: Resolve named sites
+
+The report takes site ids. Skip this step to count every site you may view.
+
+```bash
+cap masterdata org-nodes list --json             # find the id of each named site
+```
+
+### Step 3: Read the counts
+
 ```bash
 cap reporting computed-values list \
-  --template <report-template-id> \
+  --template <progress-template-id> \
   --data-interval month \
-  --periods "Jan 2025,Feb 2025,Mar 2025" \
+  --periods "Jan 2026,Feb 2026,Mar 2026" \
+  --org-nodes <site-id> \
   --json
 ```
 
----
+Use `--json`: the table output shows no progress figures. Everything sits under `data`. Read:
 
-### Step 4: Identify Gaps
+- `data.measure` — 1 capture, 2 validation.
+- `data.groupCells[""]` — the whole selection: `cells` holds one figure per period column and `total` the overall
+  figure, each with `expected`, `done` and `percent`.
+- `data.groupCells` — every group row's figures, keyed by its path (levels joined with ` -> `), for the "by site" or "by
+  discipline" view.
+- `completionTotal` on each row — one item at one site; `completion` on each cell. Rows are paged (500 by default),
+  but `groupCells` always covers the whole selection, so read totals from there, not by adding rows.
+- `data.isScopeRestricted` — true when the counts cover only the data you may view; say so in the answer.
 
-**For each expected combination:**
-- Check if value exists in actual data
-- If missing, add to gap list
+A cell with `notDue: true` has nothing due yet: its periods have not ended, so nothing in it is counted.
 
-**Group by:**
-- Location (which sites have gaps)
-- Metric (which metrics are incomplete)
-- Period (which periods are incomplete)
+**"Too many values to count. Narrow the sites or the period."** The selection holds more than 65,000 expected values.
+Ask again for fewer sites or fewer periods; nothing is counted until it fits.
 
----
+### Step 4: Name the people
 
-### Step 5: Present Completeness Report
-
-**Format:**
-```
-## Data Completeness Report: Q1 2025
-
-### Summary
-- **Expected:** 450 data points
-- **Captured:** 412 data points
-- **Completeness:** 91.6%
-- **Missing:** 38 data points
-
-### By Location
-
-| Location | Expected | Captured | Completeness |
-|----------|----------|----------|--------------|
-| Site A   | 150      | 150      | 100% ✅      |
-| Site B   | 150      | 138      | 92% 🟡       |
-| Site C   | 150      | 124      | 83% 🔴       |
-
-### By Metric
-
-| Metric | Expected | Captured | Missing |
-|--------|----------|----------|---------|
-| Energy | 45       | 45       | 0       |
-| Water  | 45       | 42       | 3       |
-| Waste  | 45       | 38       | 7       |
-
-### Missing Data Details
-
-**Site C - Incomplete:**
-- Water Usage: Jan, Feb, Mar (3 missing)
-- Waste Generated: Jan, Feb, Mar (3 missing)
-- Recycling Rate: Feb, Mar (2 missing)
-
-**Site B - Incomplete:**
-- Waste Generated: Mar (1 missing)
-- Safety Training: Feb (1 missing)
-
-### Priority Actions
-
-1. **Site C** — 8 data points missing (26% of gaps)
-   Contact: Operations Manager
-2. **Waste metrics** — 7 gaps across sites
-   Due date: End of Q1 reporting period
-```
-
----
-
-## Example Interaction
-
-**User:** "What data is missing for Q1 reporting?"
-
-**Claude:**
 ```bash
-cap masterdata org-nodes list --json
-# Found 15 leaf org nodes
-
-cap model inputs list --json
-# Found 10 input metrics
-
-cap data time-periods list --data-interval month --json
-# Q1 = Jan, Feb, Mar 2025
-
-# Expected: 15 × 10 × 3 = 450 data points
-
-cap templates report-templates list --json
-# Found: ESG Report (rpt-123)
-
-cap reporting computed-values list \
-  --template rpt-123 \
-  --data-interval month \
-  --periods "Jan 2025,Feb 2025,Mar 2025" \
-  --json
-# Found 412 actual values
+cap reporting completion follow-ups               # top 10 people with the most late values
+cap reporting completion follow-ups --json        # everyone
 ```
 
-**Claude:**
+This list always covers the **whole workspace over the last 12 closed months**. It ignores the period and sites asked
+for, so say that when you show it next to the counts. Late means not captured, or not validated. The output
+starts with the months it covers ("Late work from Dec 2025 to Sep 2026"); it stops earlier than last month when the
+workspace's last reporting year has ended.
 
-## Q1 2025 Completeness: 91.6%
+It needs Data Validation manage, and only holders of All Data (View) or unrestricted data access get it. When it is
+refused or says it is not available, name people from the report instead: turn on Who is next in the progress
+template, and each row's `whoIsNext` names its capturers, the open level's validators, or whoever must fix a rejected
+value. `save` replaces the whole template, so start from the stored one:
 
-**Summary:** 38 data points missing out of 450 expected.
+```bash
+cap templates report-templates get <id> --json | jq '.showWhoIsNext = true' > progress.json
+cap templates report-templates save --file progress.json
+```
 
-**Biggest gaps:**
+### Step 5: Present the result
 
-| Issue | Impact |
-|-------|--------|
-| Site C not submitting waste data | 9 missing values |
-| Safety Training incomplete | 5 missing values |
+Lead with the total, then the gaps by site or discipline from `groupCells`, then the people.
 
-**Quick wins (easiest to fix):**
-1. Site B March Waste — Just 1 value needed
-2. Site A Safety Training Feb — Single entry
+```
+## Capture progress: Operation 1, Aug–Oct 2026
 
-**Blocked:**
-- Site C has no assigned data entry user
-- Recommend: Assign user before follow-up
+**14% captured** (83 of 585 expected values).
 
-Would you like me to generate a reminder email for the missing data?
+| Month    | Expected | Captured | Progress |
+|----------|----------|----------|----------|
+| Aug 2026 | 162      | 32       | 20%      |
+| Sep 2026 | 261      | 51       | 20%      |
+| Oct 2026 | 162      | 0        | 0%       |
+
+### People to follow up (whole workspace, Dec 2025 to Sep 2026)
+
+| Person        | To capture | To validate         | Rejected |
+|---------------|------------|---------------------|----------|
+| Tester C      | 2375       | 534 at Manager      | 0        |
+| Richard Smith | 2375       |                     | 0        |
+| Tester B      | 0          | 1246 at Validator   | 0        |
+| Tester A      | 0          |                     | 3        |
+```
 
 ---
 
 ## Variations
 
-### Validation Status
+### Validation progress
 
-Include validation completeness:
-```
-| Location | Entered | Validated | Approved |
-|----------|---------|-----------|----------|
-| Site A   | 100%    | 85%       | 60%      |
-| Site B   | 92%     | 70%       | 45%      |
-```
+Use a template with measure 2: `done` counts validated values, so a captured value still awaiting a level is not done.
 
-### Time Series
+### Progress over time
 
-Track completeness over time:
-```
-"Q1 completeness improved from 85% to 92% over the quarter."
-```
+Pick a longer period list (for example each month of the year): each column carries its own `expected`, `done` and
+`percent` in `groupCells[""].cells`.
 
-### Comparison to Prior Period
+### One discipline
 
-Show improvement/decline:
-```
-"Q1: 92% complete (vs Q4: 88%)"
-```
+Add `--discipline-nodes <id>` to step 3.
 
 ---
 

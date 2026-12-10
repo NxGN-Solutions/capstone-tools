@@ -37,11 +37,11 @@ No arguments — explores the complete tenant structure.
 model_orgNodes_list()
 ```
 
-From the response `gridRows`, note:
-- Total node count
-- Hierarchy depth (max `level` value + 1)
-- Root nodes (`level: 0`)
-- Leaf nodes (nodes not appearing as anyone's `parentId`)
+From the text rows (`Name | ID | Parent | Parent ID | Children | Path | ...`), note:
+- Total node count (the header line)
+- Hierarchy depth (the most `->` separators in any `Path`, plus 1)
+- Root nodes (empty `Parent ID`)
+- Bottom-level nodes (`Children` is 0)
 
 ### 2. Get disciplines
 
@@ -57,7 +57,8 @@ Extract category names and tree structure from `gridRows`.
 model_frameworks_list()
 ```
 
-Extract framework names and node counts from `gridRows`.
+Read framework names from the text list: the frameworks are the items whose Path has no `->`, and the Children
+column gives the number of items directly under each one. Pass `parentId` to list one framework's items.
 
 ### 4. Get metrics overview
 
@@ -93,7 +94,7 @@ Based on the structure, recommend which prompts would be most valuable:
 - **Total Nodes:** 15
 - **Hierarchy Depth:** 3 levels
 - **Root Nodes:** Corporate HQ
-- **Leaf Nodes:** 12 locations
+- **Bottom-level Nodes:** 12 locations
 
 ### Categories (Disciplines)
 - Environmental
@@ -150,7 +151,7 @@ model_metrics_list()
 ### Organizational Structure
 - **Total Nodes:** 15
 - **Hierarchy:** Corporate → 3 Regions → 12 Sites
-- **Data Entry Points:** 12 leaf locations
+- **Data Entry Points:** 12 bottom-level locations
 
 ### Metrics
 - **42 total:** 35 Input metrics + 7 Calculations

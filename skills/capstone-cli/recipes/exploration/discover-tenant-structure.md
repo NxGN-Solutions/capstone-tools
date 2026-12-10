@@ -51,26 +51,27 @@ cap masterdata org-nodes list --json
 **What to look for:**
 - Total node count
 - Hierarchy depth (how many levels)
-- Root nodes (Level 0 items)
-- Leaf nodes (no children — where data is typically entered)
+- Root nodes (no `parentId`)
+- Bottom-level nodes (no other node has them as `parentId` — where data is usually entered, though a parent can hold
+  its own values too)
 
 **Key fields in output:**
 ```json
 {
-  "items": [
+  "data": [
     {
       "id": "...",
       "name": "Corporate",
-      "level": 0,
-      "treePath": "Corporate"
+      "path": "Corporate"
     },
     {
       "id": "...",
       "name": "Site A",
-      "level": 1,
-      "treePath": "Corporate > Site A"
+      "path": "Corporate->Site A",
+      "parentId": "..."
     }
-  ]
+  ],
+  "pagination": { "offset": 0, "limit": 2, "total": 2 }
 }
 ```
 
@@ -96,7 +97,7 @@ cap masterdata disciplines list --json
 - Common patterns: Environmental > Energy, Environmental > Emissions
 
 **If empty:**
-- "No disciplines configured. Metrics won't have category groupings."
+- "No disciplines configured, or none you hold a grant on." Every input, calculation and narrative needs a discipline, so create the tree first ([Creating And Deleting Disciplines](../../reference/commands.md#creating-and-deleting-disciplines)).
 
 **Insight:** Disciplines help organize metrics by topic. Most ESG setups have Environmental, Social, and Governance at the top level with detailed subcategories.
 
@@ -174,9 +175,9 @@ Present to user in this format:
 
 ### Organizational Structure
 - **Total Nodes:** {count}
-- **Hierarchy Depth:** {max_level + 1} levels
-- **Root Nodes:** {list of level 0 names}
-- **Leaf Nodes (data entry points):** {count} locations
+- **Hierarchy Depth:** {most `->` in any path + 1} levels
+- **Root Nodes:** {names of rows with no `parentId`}
+- **Bottom-level Nodes (usual data entry points):** {count} locations
 
 ### Categories (Disciplines)
 - {discipline 1}
@@ -237,7 +238,7 @@ cap model metrics list --json
 - **Total Nodes:** 15
 - **Hierarchy Depth:** 3 levels
 - **Root Nodes:** Corporate HQ
-- **Leaf Nodes:** 12 locations (Site A, Site B, ...)
+- **Bottom-level Nodes:** 12 locations (Site A, Site B, ...)
 
 ### Categories (Disciplines)
 - Environmental

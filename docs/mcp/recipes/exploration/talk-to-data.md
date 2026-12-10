@@ -64,7 +64,7 @@ If user specified a location, find the org node:
 model_orgNodes_list()
 ```
 
-Match by name from the response `gridRows`. If no location specified, use the root org node (level 0).
+Match by name from the text rows (or pass `search`). If no location specified, use the root org node (the row with an empty `Parent ID`).
 
 ### 4. Resolve report template
 
@@ -102,7 +102,7 @@ data_computedValues_list({
 })
 ```
 
-**Response parsing:** Extract data rows (`isDataRow: true`) and align values with `timePeriodColumns` by index.
+**Response parsing:** The reply is a pipe-separated text table: one row per metric (and org node), one column per period, named in the header row. Values are formatted text (`1,850.00`): remove the commas before arithmetic, and read `-` as no value.
 
 ### 6. Analyze data
 

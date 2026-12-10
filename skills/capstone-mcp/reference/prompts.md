@@ -101,10 +101,10 @@ Audit data completeness for a specific time period.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
-| `period` | string | Yes | Time period to check (e.g., "Q4 2024", "FY 2024") |
+| `period` | string | Yes | Time period to check, by its exact name as `data_timePeriods_list` returns it (e.g., "Q4 FY 24", "FY 24") |
 | `orgNode` | string | No | Org node name to scope the check |
 
-**Orchestrates:** `data_availability` → `model_metrics_list` → gap identification → completeness percentage → action items
+**Orchestrates:** `templates_reports_list` → `templates_reports_get` (a progress template; none → `templates_reports_create`) → `model_orgNodes_list` (when `orgNode` is given) → `data_computedValues_list` (the counts) → `reporting_completion_followUps` (who is late, whole workspace)
 
 **Recipe:** [Check Completeness](../recipes/exploration/check-completeness.md) | **CLI:** [Check Data Completeness](../../capstone-cli/recipes/exploration/check-completeness.md)
 
@@ -120,7 +120,7 @@ Explore and interpret a dashboard's data and visualizations.
 |----------|------|----------|-------------|
 | `dashboardName` | string | Yes | Name of the dashboard to explore |
 
-**Orchestrates:** `templates_dashboards_list` → `reporting_dashboards_getData` → section interpretation → cross-metric insights → key takeaways
+**Orchestrates:** `templates_dashboards_list` → `reporting_dashboards_getData` → section interpretation → cross-metric insights → `apps_widget_aiSummary` (optional, for a section that holds an AI Summary) → key takeaways
 
 **Recipe:** [Talk to Dashboard](../recipes/exploration/talk-to-dashboard.md) | **CLI:** [Talk to Your Dashboard](../../capstone-cli/recipes/exploration/talk-to-your-dashboard.md)
 
@@ -159,11 +159,11 @@ These CLI recipes have no MCP equivalent yet:
 |------------|-------------------|
 | [Dashboard Comparison](../../capstone-cli/recipes/analysis/dashboard-comparison.md) | Requires period selection UI |
 | [Deep Dashboard Analysis](../../capstone-cli/recipes/analysis/deep-dashboard-analysis.md) | Complex cross-metric correlation |
-| [Create Metric Wizard](../../capstone-cli/recipes/configuration/create-metric.md) | v1 is read-only |
-| [Create Widget Template](../../capstone-cli/recipes/configuration/create-widget-template.md) | v1 is read-only |
+| [Create Metric Wizard](../../capstone-cli/recipes/configuration/create-metric.md) | No MCP tool creates metrics; use the CLI |
+| [Create Widget Template](../../capstone-cli/recipes/configuration/create-widget-template.md) | No MCP prompt; use `templates_widgets_create`, `templates_widgets_save`, `templates_widgets_lint` and `templates_widgets_preview` directly |
 | [Enter Data](../../capstone-cli/recipes/data-management/enter-data.md) | Use `data_inputValues_save` directly |
 | [Bulk Import Data](../../capstone-cli/recipes/data-management/bulk-import.md) | Excel operations deferred |
-| [Review Approvals](../../capstone-cli/recipes/data-management/review-approvals.md) | Change request workflow deferred |
+| [Review Approvals](../../capstone-cli/recipes/data-management/review-approvals.md) | List with `data_changeRequests_list` (read-only); decide in the CLI or the app |
 
 ---
 

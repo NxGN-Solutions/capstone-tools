@@ -150,9 +150,13 @@ cap data input-values upload-excel -f <user-file.xlsx> --json
 ```
 
 **What happens:**
-1. File is validated row-by-row
-2. Valid rows are saved
-3. Invalid rows are reported with errors
+1. The whole workbook is checked first
+2. If any row has an error, **nothing is saved**: the upload ends `Failed`, every error is listed, and the command exits `4`. Text in a value cell is only a warning: that cell is skipped and the rest saves
+3. If there are no errors, every value is saved in one go and the upload ends `Succeeded` (exit `0`)
+
+There are two exceptions:
+- **Values waiting for a conversion rate.** A value in a converted unit whose rate for that period has not been calculated yet is held back and listed as a warning; the rest of the workbook saves and the upload ends `Succeeded`. Wait for `cap data recalculation wait` to report settled, then upload the same file again.
+- **Calculation engine not notified.** If the values saved but the calculation engine could not be told, the upload ends `Failed` (exit `4`) with the saved rows counted and the error `Data was saved, but the calculation engine was not notified.` The data is in; recompute the affected metrics if dashboards stay stale.
 
 ---
 
@@ -173,34 +177,27 @@ Summary:
 All data has been imported successfully.
 ```
 
-#### Partial Success
+#### Row Errors (nothing saved)
 
 ```
-⚠️ Partial import completed
+❌ Import failed - nothing was saved
 
 Summary:
-- Total rows processed: 48
-- Saved: 42
-- Errors: 6
+- Total rows: 48
+- Saved: 0
+- Errors: 2
 
-Successfully imported 42 values.
-
-Failed rows:
-┌─────┬────────────┬──────────────┬──────────────────────────────┐
-│ Row │ Period     │ Org Node     │ Error                        │
-├─────┼────────────┼──────────────┼──────────────────────────────┤
-│ 12  │ Mar 2025   │ Site A       │ Period is locked             │
-│ 15  │ March 25   │ Site B       │ Period not found             │
-│ 23  │ Q1 FY 25   │ Site C       │ Org node not found           │
-│ 31  │ Jan 2025   │ Site D       │ Permission denied            │
-│ 45  │ Feb 2025   │ Site A       │ Invalid value: "N/A"         │
-│ 46  │ Feb 2025   │ Site B       │ Invalid value: "1,500"       │
-└─────┴────────────┴──────────────┴──────────────────────────────┘
+Errors:
+┌─────┬────────┬────────────────────────────────────────────────────────────┐
+│ Row │ Column │ Error                                                      │
+├─────┼────────┼────────────────────────────────────────────────────────────┤
+│ 11  │ C      │ 'Bogus' is invalid for Cell Type. Expected 'Metric', ...   │
+│ -   │ -      │ InputValue for metric <id> at 2025-03-01: <reason>         │
+└─────┴────────┴────────────────────────────────────────────────────────────┘
 
 To fix:
-1. Correct the values in your Excel file
-2. Remove successfully imported rows
-3. Re-upload the fixed file
+1. Correct the listed cells in your Excel file
+2. Re-upload the whole file
 ```
 
 #### Complete Failure (Validation)
@@ -306,7 +303,7 @@ If user has a very large file:
 If template expects different intervals:
 - Monthly template → "Jan 2025", "Feb 2025"
 - Quarterly template → "Q1 FY 25", "Q2 FY 25"
-- Annual template → "FY 2024", "FY 2025"
+- Annual template → "FY 24", "FY 25"
 
 ### Re-importing After Fixes
 
@@ -322,7 +319,7 @@ If user is re-uploading fixed data:
 |-------|-------|-----|
 | "Period not found" | Period name doesn't match | Use exact name from `time-periods list` |
 | "Org node not found" | Location name doesn't match | Use exact name from `org-nodes list` |
-| "Period is locked" | Data entry locked for that period | Use Change Request workflow |
+| "Period is locked" | Data entry locked for that period | Raise a change request ([Raise a Change Request](./raise-change-request.md)) |
 | "... the upload cannot tell which site, input and period this value is for" (warning) | A value typed in a group row, or in an added row whose key cells are empty | Fill in the row's Org Node Path, Cell Type and Input key cells, or move the value into the cell for that input and period |
 | "... has different values in F12 and K12" | An input shown under two framework nodes was edited in its linked copy | Edit the first copy and leave the other linked |
 | "The sheet's layout key rows are missing" | Key rows were deleted from a downloaded sheet | Download again and copy the values in |
@@ -353,5 +350,6 @@ python3 generate_values.py | cap data input-values save --json
 ## Related Recipes
 
 - [Enter Data](./enter-data.md) — Single value entry and programmatic batch save ✅
-- [Review Approvals](./review-approvals.md) — Approve imported values ✅
+- [Approve or reject values](./enter-data.md#approve-or-reject-values) — Approve imported values ✅
+- [Raise a Change Request](./raise-change-request.md) — Change locked values ✅
 - [Discover Tenant Structure](../exploration/discover-tenant-structure.md) — See valid org nodes ✅

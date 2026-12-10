@@ -40,12 +40,12 @@ Check `capstone://model/metrics` resource first, or call:
 model_metrics_list({ search: "emissions" })
 ```
 
-Resolve metric names to IDs from the response `gridRows`.
+Resolve metric names to IDs from the response table (`Name` and `ID` columns).
 
 ### 2. Get time periods
 
 ```
-data_timePeriods_list({ dataInterval: "month" })
+data_timePeriods_list({ periodType: "month" })
 ```
 
 Identify available periods for the metric's data interval.
@@ -69,7 +69,7 @@ data_computedValues_list({
 })
 ```
 
-Parse the response: extract the metric's values across all `timePeriodColumns`.
+Parse the response table: read the metric's row across the period columns, left to right. Remove the `,` thousands separators before arithmetic and treat `-` as no value.
 
 ### 5. Analyze trend
 

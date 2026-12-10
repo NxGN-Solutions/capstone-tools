@@ -1,6 +1,6 @@
 # Recipe: Review Approvals
 
-> Process pending change requests through the validation workflow.
+> Decide the change requests waiting for you: approve or reject their values.
 
 ## When to Use
 
@@ -10,314 +10,184 @@
 - "Process the approval queue"
 - "Approve/reject change requests"
 
+For input and narrative values waiting for validation (not change requests), use `cap data input-values validate`
+or `cap data bulk-validation` (see [Validate Data](../../reference/commands.md#validate-data)).
+
 ## Required Context
 
 Before starting, Claude needs:
-- [ ] User has approval permissions (will error if not)
-- [ ] Data interval for the queue being reviewed (`day|week|month|quarter|year`)
-- [ ] Optional: Specific period or location to filter
+- [ ] The user holds **Data Validation Manage** and a **Change Request Approval** grant for the request's site,
+      discipline and level (a parent site or discipline counts). Without them `validate` decides nothing.
+- [ ] Optional: a site, period, person or metric to narrow the queue
 
 ---
 
 ## Step-by-Step
 
-### Step 1: List Pending Change Requests
+### Step 1: List What Waits for You
 
-**Purpose:** See what's waiting for approval.
+**Purpose:** See the requests with values at a level you hold that you have not decided yet, oldest first.
 
-**Command:**
 ```bash
-cap data change-requests list \
-  --status "validation-required,validation-in-progress" \
-  --json
+cap data change-requests list --view waiting-on-me --counts
 ```
 
-**If none pending:**
+**Output:**
 ```
-No pending change requests.
+Waiting on me: 1 requests (1 values) · Raised by me: 5
 
-All caught up! Check back later or run this command to see resolved requests:
-cap data change-requests list --status approved --json
+# | Status              | Reason           | Org Node                  | ... | Items                            | Requested By | Raised     | Waiting On    | Clashes | Last Rejection
+--+---------------------+------------------+---------------------------+-----+----------------------------------+--------------+------------+---------------+---------+---------------
+7 | Validation Required | Error in Capture | Mining Group->Operation 2 | ... | Near misses reported (employees) | Tester A     | 2026-12-03 | Validator (1) | -       | -
 ```
 
-**If requests exist, present summary:**
+Two requests on the same value list each other under `Clashes`:
+
 ```
-📋 Pending Change Requests (5 items)
+# | Status              | ... | Waiting On    | Clashes | Last Rejection
+--+---------------------+-----+---------------+---------+---------------
+4 | Validation Required | ... | Validator (1) | 5       | -
+5 | Validation Required | ... | Validator (1) | 4       | -
+```
 
-┌────────┬────────────────────────┬──────────────┬─────────────┬─────────────────┬───────────────────┐
-│ ID     │ Metric                 │ Location     │ Period      │ Change          │ Submitted By      │
-├────────┼────────────────────────┼──────────────┼─────────────┼─────────────────┼───────────────────┤
-│ cr-001 │ Diesel Consumption     │ Site A       │ Mar 2025    │ 1,500 → 1,650   │ Jane Smith        │
-│ cr-002 │ Electricity Usage      │ Site B       │ Mar 2025    │ (new) → 12,500  │ Bob Jones         │
-│ cr-003 │ Water Consumption      │ Site A       │ Feb 2025    │ 2,300 → 2,100   │ Jane Smith        │
-│ cr-004 │ Safety Incidents       │ Site C       │ Q1 FY 25    │ 3 → 2           │ Alice Williams    │
-│ cr-005 │ Training Hours         │ Corporate    │ Mar 2025    │ 450 → 475       │ Bob Jones         │
-└────────┴────────────────────────┴──────────────┴─────────────┴─────────────────┴───────────────────┘
+- `Waiting On` names the level and how many values wait there.
+- `Clashes` lists other pending requests on the same value. Only one of them can be approved (Step 4).
 
-Would you like to:
-1. Review all requests in order
-2. Select specific requests to review
-3. Filter by submitter or location
+**If nothing waits:** the CLI prints `No change requests found.` To see decided requests:
+`cap data change-requests list --view all --status approved,rejected,partly-approved`.
+
+---
+
+### Step 2: Get the Request Id
+
+The list shows numbers; `get` and `validate` take the id:
+
+```bash
+cap data change-requests list --number 7 --json | jq -r '.rows[0].id'
+```
+
+```
+<change-request-id>
 ```
 
 ---
 
-### Step 2: Review Individual Request
+### Step 3: Review the Request
 
-**Purpose:** Show full details before making a decision.
-
-**Command:**
 ```bash
-cap data change-requests get <id> --json
+cap data change-requests get <id>
 ```
 
-**Present details:**
+**Output:**
 ```
-═══════════════════════════════════════════════════════════════
-CHANGE REQUEST: cr-001
-═══════════════════════════════════════════════════════════════
+ID            : <change-request-id>
+Number        : 7
+Status        : Validation Required
+Reason        : Error in Capture
+Other Reason  : -
+Note          : Records from the second fuel card
+Org Node      : Operation 2 (Mining Group->Operation 2)
+Period Type   : Month
+Inputs        : 1
+Workflow Steps: 4
 
-Metric:         Diesel Consumption
-Location:       Corporate > Region 1 > Site A
-Period:         March 2025
-Unit:           litres
+Item                             | Period   | Value | Status              | Waiting On | Last Decision
+---------------------------------+----------+-------+---------------------+------------+--------------
+Near misses reported (employees) | Aug 2026 | 710   | Validation Required | Validator  | -
+```
 
-┌─────────────┬───────────────┐
-│ Old Value   │ 1,500         │
-│ New Value   │ 1,650         │
-│ Difference  │ +150 (+10%)   │
-└─────────────┴───────────────┘
+`Value` is the requested value. `get` does not show the value it replaces or who raised the request. Show the
+current value with `cap data input-values get <input-value-id>`, and the requester from the list's `Requested By`.
 
-Submitted By:   Jane Smith
-Submitted At:   2025-03-15 14:30
-Reason:         Discovered unreported fleet refueling
+Present the request, then ask: approve or reject? A reject needs a reason.
 
-Comments:       "Found records from secondary fuel card
-                that weren't included in original submission."
+---
 
-═══════════════════════════════════════════════════════════════
+### Step 4: Decide
 
-Decision: [Approve / Reject]
+```bash
+cap data change-requests validate <id> --result approve --comments "Records checked"
+cap data change-requests validate <id> --result reject --comments "Wrong period"
+```
+
+**Output:**
+```
+Change request <change-request-id>: approved 1, moved on 0, rejected 0, skipped 0.
+```
+
+`validate` decides every value of the request you can decide now, at the highest open level you hold. It decides the
+whole request; deciding single values is done in the app.
+
+The counts (approved, moved on, recorded, rejected, skipped) are explained under
+[Validate](../../reference/commands.md#validate).
+
+**Clash.** When another request waits on the same value, approving is refused:
+```
+Error: Failed to validate change request: HTTP 400 Another change request is waiting on the same values. Choose between them on the Change Request Approval sheet.
+```
+Ask which request should win. Reject the other one first, then approve:
+```bash
+cap data change-requests validate <other-id> --result reject --comments "Keep CR-4"
+cap data change-requests validate <id> --result approve --comments "Records checked"
+```
+```
+Change request <change-request-id>: approved 0, moved on 0, rejected 1, skipped 0.
 ```
 
 ---
 
-### Step 3: Get User Decision
+### Step 5: Confirm the Result
 
-**Purpose:** Collect approve/reject decision with confirmation.
+An approved value is written straight away:
 
-**If APPROVE:**
-```
-You are approving:
-- Change Request: cr-001
-- Change: 1,500 → 1,650 litres
-- For: Diesel Consumption at Site A (March 2025)
-
-Optional comment for audit trail: _____________
-
-Confirm approval? [Yes/No]
-```
-
-**If REJECT:**
-```
-You are rejecting:
-- Change Request: cr-001
-- Requested change: 1,500 → 1,650 litres
-
-⚠️  A rejection reason is required for audit purposes.
-
-Rejection reason: _____________
-
-Confirm rejection? [Yes/No]
-```
-
----
-
-### Step 4: Execute Decision
-
-**Purpose:** Process the approval or rejection.
-
-**For Approval:**
 ```bash
-cap data change-requests validate <id> --result approve --comments "Verified supporting documentation" --json
+cap data input-values get <input-value-id>
+```
+```
+Value      : 710
+Status     : Approved through CR-7
+Locked     : Yes
 ```
 
-**For Rejection:**
-```bash
-cap data change-requests validate <id> --result reject --comments "Supporting documentation insufficient" --json
-```
-
-**Confirmation:**
-```
-✅ Change Request cr-001 APPROVED
-
-The value for Diesel Consumption at Site A (March 2025)
-has been updated from 1,500 to 1,650 litres.
-
-───────────────────────────────────────────────────────
-```
-
-Or:
-```
-❌ Change Request cr-001 REJECTED
-
-The value for Diesel Consumption at Site A (March 2025)
-remains at 1,500 litres.
-
-Reason provided: "Supporting documentation insufficient"
-
-───────────────────────────────────────────────────────
-```
-
----
-
-### Step 5: Continue or Summarize
-
-**If more requests:**
-```
-4 change requests remaining.
-
-Next: cr-002 - Electricity Usage at Site B (new value: 12,500)
-
-Continue reviewing? [Yes/No]
-```
-
-**If done:**
-```
-═══════════════════════════════════════════════════════════════
-REVIEW SESSION COMPLETE
-═══════════════════════════════════════════════════════════════
-
-Processed: 5 change requests
-
-┌─────────────┬─────────┐
-│ Approved    │ 3       │
-│ Rejected    │ 2       │
-│ Remaining   │ 0       │
-└─────────────┴─────────┘
-
-Approved requests:
-• cr-001: Diesel Consumption at Site A (1,500 → 1,650)
-• cr-002: Electricity Usage at Site B (new → 12,500)
-• cr-005: Training Hours at Corporate (450 → 475)
-
-Rejected requests:
-• cr-003: Water Consumption at Site A (reason: Incorrect period)
-• cr-004: Safety Incidents at Site C (reason: Awaiting investigation)
-
-═══════════════════════════════════════════════════════════════
-```
-
----
-
-## Example Interaction
-
-**User:** "What needs approval?"
-
-**Claude:**
-```bash
-cap data change-requests list \
-  --status "validation-required,validation-in-progress" \
-  --json
-```
-
-Found 3 pending change requests:
-
-| ID | Metric | Location | Change | Submitted By |
-|----|--------|----------|--------|--------------|
-| cr-001 | Diesel Consumption | Site A | 1,500 → 1,650 | Jane Smith |
-| cr-002 | Electricity Usage | Site B | (new) → 12,500 | Bob Jones |
-| cr-003 | Water Consumption | Site A | 2,300 → 2,100 | Jane Smith |
-
-Would you like to review them?
-
-**User:** "Yes, start with cr-001"
-
-**Claude:**
-```bash
-cap data change-requests get <change-request-id> --json
-```
-
-**Change Request cr-001**
-
-| Field | Value |
-|-------|-------|
-| Metric | Diesel Consumption |
-| Location | Site A |
-| Period | March 2025 |
-| Old Value | 1,500 litres |
-| New Value | 1,650 litres |
-| Change | +150 (+10%) |
-| Reason | Discovered unreported fleet refueling |
-| Submitted By | Jane Smith |
-
-Do you want to **Approve** or **Reject** this change?
-
-**User:** "Approve, the fuel records check out"
-
-**Claude:**
-```bash
-cap data change-requests validate <change-request-id> --result approve --comments "Fuel records verified" --json
-```
-
-✅ **Approved!** Diesel Consumption at Site A (March 2025) updated to 1,650 litres.
-
-Next: cr-002 - Electricity Usage at Site B. Continue?
+Repeat Steps 2–4 for the next request, then sum up: how many approved, rejected and skipped.
 
 ---
 
 ## Variations
 
-### Bulk Approval
-
-If user wants to approve multiple similar requests:
-```
-"These 3 requests are all from Jane Smith for March 2025.
-Would you like to:
-1. Review each individually
-2. Approve all at once (with shared comment)
-3. Reject all at once"
-```
-
 ### Filtering
 
-If user wants specific requests:
 ```bash
-# By submitter, metric or narrative (part of the name)
-cap data change-requests list --status "validation-required,validation-in-progress" --search "Jane" --json
+# By person, metric or narrative (part of the name), or by CR number
+cap data change-requests list --view waiting-on-me --search "Hours worked"
 
 # By period (--periods needs --data-interval to match the period names)
-cap data change-requests list --data-interval month --status "validation-required,validation-in-progress" --periods "Mar 2025" --json
+cap data change-requests list --data-interval month --periods "Aug 2026"
 
-# By location
-cap data change-requests list --status "validation-required,validation-in-progress" --org-nodes <id> --json
+# By site
+cap data change-requests list --org-nodes <id>
+
+# By status: only without --view, or with --view all
+cap data change-requests list --view all --status validation-required,validation-in-progress
 ```
+
+### Many Requests at Once
+
+The CLI decides one request per `validate`. To decide many values across requests in one action, use the Change
+Request Approval sheet in the app (up to 20,000 values; clashing values are left out).
 
 ### Diagnose a stuck or missing change
 
-When a user reports a problem with a change they asked for, start from the list. It covers every period and interval when you leave out `--periods`.
+When a user reports a problem with a change they asked for, start from the list. It covers every period and interval
+when you leave out `--periods`.
 
 | User says | Run | Look at |
 |---|---|---|
 | "I changed a value but it didn't update" / "I can't edit this value" | `cap data change-requests list --search "<metric or narrative>"` | A row still `Validation Required` or `Validation In Progress` holds the value until it is decided. |
 | "My change request is stuck" | `cap data change-requests list --search "<CR number or person>"` | `Waiting On` names the level that must decide. Many requests waiting on the same level usually means nobody holds that level for the discipline. |
-| "My value went back" / "Why was it rejected?" | `cap data change-requests list --search "<metric>" --status rejected,partly-approved` | `Last Rejection` gives the level, who rejected it, when and their comment. `Clashes` lists other pending requests on the same value. |
+| "My value went back" / "Why was it rejected?" | `cap data change-requests list --view all --search "<metric>" --status rejected,partly-approved` | `Last Rejection` gives the level, who rejected it, when and their comment. `Clashes` lists other pending requests on the same value. |
 
 For the value-by-value detail of one request, run `cap data change-requests get <id>`.
-
-### Multi-Level Approval
-
-If tenant uses multiple validation levels:
-```
-⚠️  Multi-level approval required
-
-This change request requires Level 2 approval.
-Current status: Level 1 approved by John Manager
-
-You are providing Level 2 approval.
-
-Proceed? [Yes/No]
-```
 
 ---
 
@@ -325,15 +195,21 @@ Proceed? [Yes/No]
 
 | Error | Cause | Resolution |
 |-------|-------|------------|
-| "Permission denied" | No approval permissions | Contact administrator |
-| "Already processed" | Request was handled by someone else | Refresh list |
-| "Rejection reason required" | Tenant requires rejection reasons | Provide a reason |
-| "Invalid validation level" | Wrong approval level | Check validation level config |
+| `Error: A comment is required to reject. Pass --comments.` | Reject without a reason | Add `--comments` |
+| `HTTP 400 Another change request is waiting on the same values. …` | Clash with another pending request | Reject one of them first |
+| `HTTP 400 This change request has already been rejected.` | Nothing left for you to decide | Refresh the list |
+| `This change request has not been submitted for approval.` | The request is still a draft | Nothing to decide yet |
+| `You have already validated this change request at all levels you are authorized for.` | You decided it already | The next level decides |
+| `HTTP 403 You do not have permission to approve the values in this change request. …` | No Change Request Approval grant for its values' level, site or discipline | Ask an administrator |
+| HTTP 403 | No Data Validation Manage | Ask an administrator |
+| `--status works with --view all only; …` | `--status` with another view | Drop `--status`, or use `--view all` |
+
+When nothing could be decided, `validate` fails with the reason instead of printing a summary.
 
 ---
 
 ## Related Recipes
 
+- [Raise a Change Request](./raise-change-request.md) — Propose new values for locked data ✅
 - [Enter Data](./enter-data.md) — Submit new data ✅
 - [Bulk Import Data](./bulk-import.md) — Import data via Excel ✅
-- [Discover Tenant Structure](../exploration/discover-tenant-structure.md) — View org structure ✅

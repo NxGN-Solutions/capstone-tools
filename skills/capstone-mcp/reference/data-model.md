@@ -106,7 +106,7 @@ All data queries in Capstone require three dimensions:
 
 ### 1. What (Template or Metrics)
 
-Templates define **which metrics are visible** in a query. They act as a filter lens.
+Templates define **which metrics are visible** in a query. They act as a filter lens: either a picked list of metrics, or row types plus discipline and framework filters. The `templates_reports_get` and `templates_captures_get` tools do not list the picks; use `templates_reports_resolve_content` for report templates.
 
 | Template Type | Tool | Purpose |
 |---------------|------|---------|
@@ -135,7 +135,7 @@ Time periods can be specified two ways:
 | **By type+count** | `periodType="quarter"`, `periodCount=4` | Most recent N periods |
 
 Use `data_timePeriods_list` to discover available period names.
-Use `data_availability` to find which periods have data.
+Use `data_availability` to find the span of periods that data covers.
 
 ---
 
@@ -161,16 +161,18 @@ Discipline (for example Energy)
 ### Org Node Hierarchy
 
 ```
-Corporate HQ (Level 0)
-├── Region 1 (Level 1)
-│   ├── Site A (Level 2 — leaf)
-│   └── Site B (Level 2 — leaf)
-└── Region 2 (Level 1)
-    └── Site C (Level 2 — leaf)
+Corporate HQ                 (path "Corporate HQ")
+├── Region 1                 (path "Corporate HQ->Region 1")
+│   ├── Site A
+│   └── Site B
+└── Region 2
+    └── Site C
 ```
 
-- Data is typically entered at **leaf nodes** (individual sites)
-- **Parent nodes** show aggregated values based on aggregation methods
+- Data is usually captured at the bottom of each branch (individual sites), but any org node can hold captured
+  values, parents included
+- **Parent nodes** show rolled-up values based on aggregation methods; a value captured at the parent itself is
+  included (Sum adds it, Average counts it once with the children)
 - Different metrics may use different aggregation strategies at the same org level
 
 ---
@@ -189,7 +191,7 @@ When analyzing retrieved data, apply these techniques based on the user's questi
 | "Highest/lowest?" | Sort and identify extremes | Ranking locations or periods |
 | "On track?" | Actual vs target, gap percentage | Target tracking |
 | "Normal?" | Mean + standard deviation from historical data | Anomaly detection (need 6+ periods) |
-| "What's missing?" | Expected vs captured data points | Data quality audit |
+| "What's missing?" | A progress report's counts (`/check-completeness`) | Data quality audit |
 
 ### Status Classification
 
@@ -225,18 +227,18 @@ When comparing locations or periods:
 
 ### Reading Computed Values
 
-When you retrieve computed values, the response contains:
-- **Grid rows** with metric name, unit of measure, and precision
-- **Time period columns** with values aligned by period
-- **Data rows** (where `isDataRow: true`) contain actual values
+`data_computedValues_list` and `data_computedValues_query` return a text table, one row per metric and org node:
+- **Columns** — `OrgNode` (when grouped by org node), `Metric`, `Unit`, then one column per time period
+- **Values** — formatted text rounded to the metric's precision, with `,` thousands separators (remove them before arithmetic), or `-` when there is no value
+- **Footer** — how many rows are shown and, when there are more, which `offset` to use next
 
 ### Reading Input Values
 
-When you retrieve input values, each cell has:
-- **value** — The numeric data point (absent when no data entered)
-- **validationStatus** — Validation Required (0), Rejected (1), Approved (2), Validation In Progress (3)
-- **isLocked** — Whether the period is locked for editing
-- **id** — Zero ID means no value exists; a real ID means data was entered
+`data_inputValues_list` returns a text table, one row per metric and org node:
+- **Period columns** — the value for each period, or `-` when none was entered
+- **Status** — one status for the whole row, not per cell (which one wins: see `data_inputValues_list` in [tools](./tools.md#data_inputvalues_list))
+- **Files** — how many files are attached to the row's values
+- No value ids: to change a value, save it by metric, org node and period with `data_inputValues_save`
 
 ### Comparing Values
 
@@ -250,7 +252,8 @@ When comparing values across periods or locations:
 
 - A missing value means no data was captured for that metric/org/period
 - This is different from a zero value (which was explicitly entered)
-- Use the `/check-completeness` prompt to audit data gaps
+- Use the `/check-completeness` prompt to audit data gaps: it reads a progress report's counts, which know which values
+  are expected, rather than counting missing values by hand
 
 ### Formula Language Quick Reference
 

@@ -16,7 +16,8 @@ Before starting, you need:
 
 - [ ] **Running API** - Capstone API accessible at a known URL
 - [ ] **Authentication** - Valid login session (`cap auth login`)
-- [ ] **Target tenant** - Selected as current tenant (`cap auth whoami`)
+- [ ] **Target tenant** - Created ([Create and Configure a Tenant](../configuration/create-tenant.md)) and selected as
+      current tenant (`cap auth switch-tenant <id>`, then `cap auth whoami`)
 - [ ] **Approved workbooks** - Local Excel files prepared for the target tenant
 
 Do not use another tenant's exported workbooks unless an implementation owner has confirmed they are safe to reuse.
@@ -171,7 +172,7 @@ A name that already exists updates that template or rule, so the tenant's seeded
 
 A rule's scope travels in the `Discipline` and `Org Node` columns (full paths, as the export writes them, resolved against the disciplines and org nodes uploaded in Step 2). A blank cell means no scope. A path that does not exist is reported on its row and column, and the other rows still save. A workbook exported before these columns existed keeps each existing rule's stored scope. An event rule's `Send` column is `Each time` (blank) or `Summary`; an older workbook's `Priority` and `Digest Group` columns are ignored.
 
-The template sheet's `Written for` column says what each template reports. It is the type's digest (`Pending capture digest`, `Pending validation digest`, `Pending change requests digest` or `Data feed changes digest`) or one event (`Input Value Captured`, `Data Lock Applied`, `Validation Completed`, `Change Request Validated`, `AI Key Failing` or `AI Key Recovered`). Export writes these names. Import also accepts the unspaced event form (`InputValueCaptured`), and a blank cell or `Schedule` for the digest. `Available to rules` (yes or no) decides whether the rule picker offers the template; rules that already use it keep sending.
+The template sheet's `Written for` column says what each template reports. It is the type's digest (`Pending capture digest`, `Pending validation digest`, `Pending change requests digest` or `Data feed changes digest`), one event (`Input Value Captured`, `Data Lock Applied`, `Validation Completed`, `Change Request Validated`, `Change Request Awaiting Decision`, `AI Key Failing` or `AI Key Recovered`), or one event's summary (`Input value captured summary`, `Data lock applied summary`, `Validation completed summary`, `Change request decided summary` or `Change request awaiting decision summary`). Export writes these names. Import also accepts the unspaced event form (`InputValueCaptured`), and a blank cell or `Schedule` for the digest. `Available to rules` (yes or no) decides whether the rule picker offers the template; rules that already use it keep sending.
 
 Older workbooks still upload: a `Sends On` column is read as `Written for`, and `Is Active` as `Available to rules`. An `Is Default` column is ignored, because templates no longer have a default. Each row gets the same checks as a save in the template editor: a row with an error (for example a token its Written for value does not fill) is left out and reported on its row and column; warnings are reported and the row saves. While a rule uses a template, a row that changes its `Notification Type` or `Written for` is refused.
 
@@ -218,20 +219,6 @@ cap reporting widgets info-card <widget-id> \
 ## Idempotent Behavior
 
 Uploads are idempotent when the workbook business keys match existing data. Re-uploading the same file updates existing data rather than creating duplicates. An upload that returns zero changed items can mean the tenant is already up to date.
-
----
-
-## The `-f` Flag Gotcha
-
-| Command Type | File Argument | Example |
-|-------------|---------------|---------|
-| Master data (`masterdata *`) | Positional | `cap masterdata units upload-excel file.xlsx` |
-| Model (`model *`) | Positional | `cap model inputs upload-excel file.xlsx` |
-| Templates (`templates *`) | `-f` required | `cap templates widget-templates upload-excel -f file.xlsx` |
-| Input values (`data input-values`) | `-f` required | `cap data input-values upload-excel -f file.xlsx` |
-| Notifications (`notifications *`) | `-f` required | `cap notifications templates upload-excel -f file.xlsx` |
-
-If a template upload returns no items or appears to do nothing, check that the command uses `-f`.
 
 ---
 

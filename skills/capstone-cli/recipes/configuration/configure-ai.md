@@ -120,6 +120,9 @@ The features are `DashboardSummary` (dashboard AI Summary), `NarrativeSummary` (
 | `ai_disabled` | AI is off for the tenant | `ai-config set --ai on` |
 | `ai_unavailable` + reason | The key or settings can't work (`key_rejected`, `permission_denied`, `billing`, `model_unavailable`, `not_configured`) | Fix the key or settings; retrying won't help |
 | `ai_busy` + reason | The provider is rate limiting or unreachable | Retry shortly |
+| `ai_request_invalid` | The provider rejected the request itself ("The AI request failed.") | Not a key problem and retrying won't help; report it to NxGN |
+
+The reason is sent only to callers who can manage the tenant's AI settings; other callers get the code alone.
 
 ## MCP
 
