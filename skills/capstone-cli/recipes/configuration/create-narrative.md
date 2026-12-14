@@ -131,7 +131,7 @@ the narrative in `narrative-saved.json`:
 ]
 ```
 
-An empty `orgNodeOverrides` feeds every site. Text arrives on the next poll (every 15 minutes) in the default language.
+An empty `orgNodeOverrides` feeds every site. Text arrives on the next read (every 15 minutes, or at the feed's or its source's scheduled times; see the feed `schedule` in the [model building reference](../../reference/model-building.md#narrative-data-feeds)) in the default language.
 The query columns and feed rules are in the
 [model building reference](../../reference/model-building.md#narrative-data-feeds).
 

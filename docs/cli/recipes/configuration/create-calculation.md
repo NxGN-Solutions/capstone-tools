@@ -178,7 +178,7 @@ cap model lookups get calculation-phases --json
 - Time period: `Sum` for amounts (cumulative totals).
 
 **After Aggregations** (worked out again from totals): the engine recomputes the formula at every level and interval, so it uses neither aggregation to work the value out.
-- Org structure: still set one. A dashboard's centre value that combines several sites uses it: `Average` for a ratio or rate, `Sum` for an amount. Don't use `None`, `Roll Up` or `Roll Down`: the dashboard can't combine sites with them.
+- Org structure: still set one. A dashboard's centre value that combines several sites uses it: `Average` for a ratio or rate, `Sum` for an amount, `Max` or `Min` for a peak. Don't use `None`, `Roll Up` or `Roll Down`: the dashboard can't combine sites with them.
 - Time period: not used; `None` is fine.
 
 See [Model Building Reference](../../reference/model-building.md#common-aggregation-patterns) for the full pattern table.

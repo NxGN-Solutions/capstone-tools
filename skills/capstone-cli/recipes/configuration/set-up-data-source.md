@@ -116,6 +116,26 @@ For Sage Payroll the file holds the JSON block from Step 3; for Manual or Xero l
   `Data source type is required` (or `Data source type does not exist` for an unknown id).
 - Capstone does not test the connection when it saves. The first import shows whether it works (Step 7).
 
+**Optional: read on a schedule (SQL Server and PostgreSQL).** Without a schedule the source is read on the fixed
+interval in Step 1. To read it at set times instead, add `schedule` to the JSON. Use either a CRON, for example
+every day at 06:45 and 17:45:
+
+```json
+"schedule": { "cronExpression": "0 45 6,17 * * ?", "timeZoneId": "Africa/Johannesburg" }
+```
+
+or days around the end of each month, quarter or year (`timePeriodType` id 2 Month, 3 Quarter, 4 Year; offsets are
+days from the last day, so `-3` is three days before and `0` the last day):
+
+```json
+"schedule": { "periodEndOffsetDays": [-3, 0], "fireTime": "07:30",
+              "timePeriodType": { "id": 2 }, "timeZoneId": "Africa/Johannesburg" }
+```
+
+A time zone is required. A five-field CRON (`45 6 * * *`) is accepted and stored in the six-field form. A save with
+a wrong schedule is refused with the field and the reason. A save without `schedule` removes a stored one, so start
+an update from `get --json`, which includes it. Other types ignore `schedule`.
+
 ---
 
 ### Step 5: Add a Data Feed to an Input
@@ -138,6 +158,9 @@ cap model inputs get <input-id> --json \
 
 **Key fields:**
 - `dataSource.id` — the source from Step 4
+- `schedule` — optional, SQL Server and PostgreSQL only: the feed's own read times, the same object as the source's
+  `schedule` in Step 4. Without it the feed reads when its source does; keep it when you round-trip the input. See the
+  feed `schedule` in the [model building reference](../../reference/model-building.md).
 - `orgNodeOverrides` — the sites this feed writes, as `[{ "id": "<site-id>" }, …]`; empty means every site. It
   narrows where the feed writes; it does not give a site its own instruction.
 - `dataSourceInstruction` — what to read. Its shape depends on the source type:
@@ -183,14 +206,16 @@ feed per data source (see the [Create Narrative recipe](create-narrative.md)).
 ### Step 6: Verify Configuration
 
 ```bash
-# The data source (shows its connection details: do not echo them to the user)
+# The data source. With Master Data manage rights it shows the connection details: do not echo them to the user.
+# Without them, connectionDetails is empty and hasConnectionDetails says whether one is stored.
 cap masterdata data-sources get <data-source-id> --json
 
 # The input lists the new feed, and its other feeds are still there
 cap model inputs get <input-id> --json
 ```
 
-Values arrive at the next scheduled run for the source type (Step 1). Check them with
+Values arrive at the source's first read: within about a minute of saving a source on the fixed interval, or at
+the next time on its schedule (Step 4). Check them with
 `cap data input-values list --template <id> --data-interval <interval> --periods "<period>" --json`. No values after
 the run usually means the connection details, the network path or the instruction is wrong.
 
@@ -202,21 +227,23 @@ Data Source: Plant Historian (SQL Server)
 Feeds:
 - Electricity Consumption → kWh readings query
 
-Values arrive within 15 minutes.
+Values arrive at the first read: within a minute, or at the next scheduled time.
 ```
 
 ---
 
 ### Step 7: Check the First Import Ran
 
-The first poll runs on the source's import interval (Step 1), so wait that long before checking.
+A source on the fixed interval is first read within about a minute of saving; a scheduled source at its next
+scheduled time. Wait for that read before checking.
 
 ```bash
 cap data integration status                                   # the source's state: Ok, Failed, Overdue or NotRunYet
 cap data integration log --failed --source "Plant Historian"  # why a run failed, newest attempt first
 ```
 
-- `NotRunYet` means the first poll has not run; `Overdue` means the source has not run for twice its interval.
+- `NotRunYet` means the first poll has not run; `Overdue` means a feed on the fixed interval has not been read for twice that interval,
+  or a scheduled feed missed a read by an hour (the status names the feed and the time it missed).
 - A `Failed` state names the source only; `log --failed` shows the message the import service reported. The log needs
   System view.
 
@@ -317,8 +344,9 @@ cap masterdata data-sources download-excel -o data-sources.xlsx
 cap masterdata data-sources upload-excel data-sources.xlsx --json
 ```
 
-The workbook holds connection details: store and share it as you would the credentials. An upload never changes a Xero
-connection.
+The workbook holds connection details: store and share it as you would the credentials. Without Master Data manage
+rights the download has no Connection Details column, and an upload without that column is refused, so such a file
+never clears stored connections. An upload never changes a Xero connection.
 
 ---
 

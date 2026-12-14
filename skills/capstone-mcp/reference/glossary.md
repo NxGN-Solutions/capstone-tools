@@ -266,10 +266,12 @@ who locked or unlocked what, and when.
 |----|------|----------|
 | 0 | Sum | Values add up (consumption, cost, throughput) |
 | 1 | Average | Values average across children (rates, scores, %) |
-| 2 | Count | Count of non-null child values |
+| 2 | Count | Count of non-null child values, plus one when the node has its own value |
 | 3 | None | Node-specific, doesn't roll up |
 | 4 | Roll Up | Uses first non-null child value |
 | 5 | Roll Down | Cascades parent value to children (assumptions, targets) |
+| 6 | Min | Lowest of the node and its children (lowest pH, worst %) |
+| 7 | Max | Highest of the node and its children (peaks) |
 
 **Time Period Aggregation:**
 

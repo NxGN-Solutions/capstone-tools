@@ -60,6 +60,29 @@ cap system tenants ai-config set --tenant-id <tenant-id> \
   --acknowledge-data-location --api-key-stdin < deepseek-key.txt
 ```
 
+### Step 4b: Use the client's Microsoft Foundry deployment
+
+A client with its own Microsoft Foundry deployment gives you three things: the resource or project address from its
+Foundry portal, the deployment name, and a deployment key. Capstone keeps only the resource part of the address and
+sends the key nowhere else. The save makes one real call to the deployment, so a wrong name or key saves nothing.
+
+```bash
+cap system tenants ai-config set --tenant-id <tenant-id> \
+  --ai on --key-source client --provider foundry \
+  --endpoint https://<resource>.services.ai.azure.com/api/projects/<project> \
+  --model <deployment-name> --api-key-stdin < foundry-key.txt
+```
+
+- The address must be `https://<resource>.services.ai.azure.com` or `https://<resource>.openai.azure.com`.
+- `--model` is the deployment name exactly as the Foundry portal shows it. `ai-config models --provider foundry` has
+  no list.
+- Changing `--endpoint` to another resource needs a new key; the stored key is removed.
+- Changing `--model` alone is tested with the stored key; a name the resource doesn't have saves nothing.
+- Switching to `--key-source nxgn` keeps the Foundry address and key. Coming back needs `--model <deployment-name>`
+  again.
+- If the client's Azure content filter blocks a summary, Capstone asks once more; a second block shows as a failed
+  request.
+
 ### Step 5: Choose a model
 
 ```bash
@@ -75,9 +98,11 @@ cap system tenants ai-config set --tenant-id <tenant-id> --model default
 ```bash
 cap system tenants ai-config test --tenant-id <tenant-id>
 cap system tenants ai-config test --tenant-id <tenant-id> --provider anthropic --api-key-stdin < new-key.txt
+cap system tenants ai-config test --tenant-id <tenant-id> --provider foundry \
+  --endpoint https://<resource>.services.ai.azure.com --model <deployment-name> --api-key-stdin < foundry-key.txt
 ```
 
-Without a key, `test` tests the key the tenant uses now. A passing test of a failing stored key restores AI at once. `test` exits 1 when the test fails. Tests are limited to 10 a minute per person.
+Without a key, `test` tests the key the tenant uses now. A Foundry test without a key keeps the stored address: another `--endpoint` is refused with `ai_endpoint_changed` ("Enter the key for the new address."). A Foundry test with a key needs a valid Azure AI address and a deployment name, or it is refused with `ai_endpoint_invalid`. A passing test of a failing stored key restores AI at once. `test` exits 1 when the test fails. Tests are limited to 10 a minute per person.
 
 ### Step 6b: Narrative summaries in every language
 
@@ -121,12 +146,13 @@ The features are `DashboardSummary` (dashboard AI Summary), `NarrativeSummary` (
 | `ai_unavailable` + reason | The key or settings can't work (`key_rejected`, `permission_denied`, `billing`, `model_unavailable`, `not_configured`) | Fix the key or settings; retrying won't help |
 | `ai_busy` + reason | The provider is rate limiting or unreachable | Retry shortly |
 | `ai_request_invalid` | The provider rejected the request itself ("The AI request failed.") | Not a key problem and retrying won't help; report it to NxGN |
+| `ai_content_blocked` | The provider's content policy blocked the request twice | Retry; if it keeps happening, the client checks the content filter on its deployment |
 
 The reason is sent only to callers who can manage the tenant's AI settings; other callers get the code alone.
 
 ## MCP
 
-The MCP tools `system_tenantAiConfig_get`, `system_tenantAiConfig_set` and `system_tenantAiUsage_get` read and change the same settings, but never take a key or record the DeepSeek confirmation: a tool argument passes through an AI conversation. Use the tenant page or this CLI for those.
+The MCP tools `system_tenantAiConfig_get`, `system_tenantAiConfig_set` and `system_tenantAiUsage_get` read and change the same settings, but never take a key or record the DeepSeek confirmation: a tool argument passes through an AI conversation. Use the tenant page or this CLI for those. MCP can change a Foundry deployment name, but moving to another Foundry resource needs that resource's key, so it needs the page or this CLI too: with AI on MCP is refused, and with AI off the new address is saved and the stored key is removed.
 
 ## Related
 

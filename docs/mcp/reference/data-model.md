@@ -55,6 +55,8 @@ and each level combines its direct children's results with the node's own value:
 | 3 | None | Node-specific, doesn't roll up |
 | 4 | Roll Up | A child's value if any child has one (which child is not guaranteed), else the node's own value |
 | 5 | Roll Down | The node's own value, else the nearest ancestor's value (assumptions, targets) |
+| 6 | Min | The lowest of the node's own value and its direct children's values (lowest pH, worst compliance %) |
+| 7 | Max | The highest of the node's own value and its direct children's values (peak dust, noise or concentration) |
 
 ### Time Period Aggregation Methods
 

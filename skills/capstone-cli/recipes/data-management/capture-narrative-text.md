@@ -115,7 +115,8 @@ cap data narrative-aggregation wait --timeout-seconds 600 --stall-seconds 360 --
 
 It ends when every change so far is rolled up. Exit code 5 means it timed out, or stalled (caught-up-to did not move
 for `--stall-seconds`, 60 by default): check
-`cap data narrative-aggregation status --json` and `log --failed`; Retry waiting is only in the web app (System >
+`cap data narrative-aggregation status --json` and `log --failed` (`download-excel --failed` keeps that list as a
+workbook); Retry waiting is only in the web app (System >
 Narrative Aggregation Log). On a freshly started system the first roll-ups can take about five minutes, hence the long
 timeout and stall window. AI summaries arrive about two minutes after the last change.
 

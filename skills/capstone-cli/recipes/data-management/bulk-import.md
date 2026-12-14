@@ -192,7 +192,7 @@ Errors:
 │ Row │ Column │ Error                                                      │
 ├─────┼────────┼────────────────────────────────────────────────────────────┤
 │ 11  │ C      │ 'Bogus' is invalid for Cell Type. Expected 'Metric', ...   │
-│ -   │ -      │ InputValue for metric <id> at 2025-03-01: <reason>         │
+│ -   │ -      │ 'Energy' at 'Plant A' for Mar 2025: <reason>               │
 └─────┴────────┴────────────────────────────────────────────────────────────┘
 
 To fix:

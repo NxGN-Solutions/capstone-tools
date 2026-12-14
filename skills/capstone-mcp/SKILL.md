@@ -191,14 +191,14 @@ MCP Apps render interactive visualizations directly in the conversation. Use the
 
 | Tool | Renders | When to Use |
 |------|---------|-------------|
-| `apps_dashboard_render` | Full dashboard with all widgets | "Show me the ESG dashboard" |
+| `apps_dashboard_render` | Full dashboard with all widgets; an empty AI Summary says why, as `apps_widget_aiSummary` does | "Show me the ESG dashboard" |
 | `apps_widget_infoCard` | Single KPI card | "What's our emissions number?" |
 | `apps_widget_pieChart` | Pie/donut chart with styled render metadata, shares and Other | "Show the energy breakdown" |
 | `apps_widget_xyChart` | Bar/line/column chart | "Show the emissions trend" |
 | `apps_widget_table` | Table widget | "Show the metric table" |
 | `apps_widget_gauge` | One KPI at one site on a dial of its ranges | "Where is our water intensity against target?" |
 | `apps_widget_textBlock` | Dashboard text with resolved metric and narrative tokens | "Show the commentary block" |
-| `apps_widget_aiSummary` | AI-generated summary card | "Summarize the dashboard insights" |
+| `apps_widget_aiSummary` | AI-generated summary card; an empty card says why (no widgets, no figures, nothing matched the figures, or none of the kinds it shows) | "Summarize the dashboard insights" |
 
 **When to use Apps vs raw data:**
 - Use `apps_widget_*` when the user wants a **visual** answer

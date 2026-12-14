@@ -249,7 +249,7 @@ status, run `cap schema --json` or read [reference/commands.md](./reference/comm
 | `templates` | Capture/report/widget/dashboard configuration | `capture-templates *`, `report-templates *`, `widget-templates *`, `dashboard-templates *`, `lookups get` |
 | `data` | Captured values, narratives, change requests, locks | `time-periods list`, `availability`, `input-values *`, `narrative-values *`, `change-requests *`, `changes list`, `data-lock lock|unlock` |
 | `reporting` | Computed values and dashboard/widget output | `computed-values list/query/audit/download-excel/download-document`, `widgets info-card/pie-chart/xy-chart/table/gauge/text-block/get-data`, `dashboards get-data/get-insights/header/download-document` |
-| `security`, `system` | User Excel import/export and tenant administration | `security users get/download-excel/upload-excel`, `system tenants *`, `system tenants fiscal-config update`, `system tenants ai-config get/set/test/remove-key/models/usage` |
+| `security`, `system` | User access (one person, or in bulk from Excel) and tenant administration | `security users get/save/download-excel/upload-excel`, `system configuration-history list/download-excel`, `system tenants *`, `system tenants fiscal-config update`, `system tenants ai-config get/set/test/remove-key/models/usage` |
 | `notifications` | Notification template and rule administration, and what a rule sent | `notifications templates create/get/list/save/delete/download-excel/upload-excel/tokens/lint`, `notifications rules create/get/list/save/delete/download-excel/upload-excel/lint/runs/recipients`, `notifications delivery-log list/download-excel` |
 
 Most reporting commands require `--data-interval` and `--periods`; `computed-values query` and `audit` default to

@@ -15,7 +15,7 @@ Before starting, Claude needs to resolve:
 - [ ] **Metric** — Which metric to record (by name or ID)
 - [ ] **Location** — Which org node (by name or ID)
 - [ ] **Period** — Which time period (e.g., "March 2025")
-- [ ] **Value** — The numeric value to record
+- [ ] **Value** — The number to record, or for an input on a list unit (a rating, a status) the entry's name
 
 **Claude will ask for missing information or help resolve ambiguous references.**
 
@@ -118,7 +118,7 @@ cap data time-periods list --data-interval month --json
 **Purpose:** Ensure value is valid before submission.
 
 **Checks:**
-- Value is numeric
+- Value is a number, or on a list unit one of its entries (`data input-values list --json` carries them under `listUnits`)
 - Value is within reasonable range (if known)
 - Unit matches metric configuration
 
@@ -194,6 +194,8 @@ EOF
 ```
 
 Without `--json` the command prints `Submitted 1 input value(s) successfully.`, then the wait command and any warnings (for example `Comment required: ...` when the value is in a range that needs a comment).
+
+**An input on a list unit** (Impact, Status) takes the entry's name as `"value"`, in any case, in your language or the tenant's default: `"value": "Major"` saves entry 4. `"Major (4)"` and the number `4` work too. A name that is not on the list is refused and nothing in the request saves (exit `2`): `'Huge' is not an entry of Impact. Pick one of: Minor (1), Major (4).`
 
 ---
 
@@ -351,6 +353,8 @@ When populating many values across org nodes and time periods (e.g., plan metric
 - **Excel import:** Irregular values, user already has a spreadsheet, or non-technical user.
 
 ### Different Metric Type
+
+If the input is on a list unit, save the entry's name the user gave (see Step 6); there is no need to look up its number.
 
 If metric is a Calculation (not Input):
 - "This is a calculation metric — its value is computed from a formula, not entered directly."

@@ -201,8 +201,8 @@ cap data lookups get approval-rules --json
 ```bash
 cap data change-requests list --view waiting-on-me --counts
 cap data change-requests create --file request.json
-cap data change-requests validate <id> --result approve
-cap data change-requests validate <id> --result reject --comments "<reason>"
+cap data change-requests validate CR-0009 --result approve
+cap data change-requests validate CR-0009 --result reject --comments "<reason>"
 ```
 
 See [Change Requests](commands.md#change-requests).
@@ -429,9 +429,10 @@ cap templates report-templates get <id> --json
 - `showMetricValue`, `metricPropertyColumns`, `metricAttributeTypeIds` - Table current custom-column controls. `metricPropertyColumns` is a `MetricProperty` EnumDTO list (not `metricColumns`, which means metrics rendered as columns)
 - `includedDataTypes` - Row types: the switches for inputs, calculations and narratives on tables, capture and report templates; a type that is off shows none
 - `narratives` and narrative scope filters - Table narrative rows: picked narratives show exactly those; with none picked, the narrative filters decide
-- `styleConfiguration` - Table semantic-HTML style contract for slots, row/column overrides, conditional formatting, and categorical color tags
+- `styleConfiguration` - Table semantic-HTML style contract for slots, row/column overrides, conditional formatting, and categorical color tags; `rangeStyle` (`Fill`, `Text`, `FillAndText`) sets how a value shows its range
+- `statusColumn`, `statusColumnSource` - Table status column: a mark per row from the range its value lands in (`None`, `Dot`, `RangeIcon`) and the value column it reads (`period-offset:0` latest … `period-offset:-5`, `period-summary:3:0`, `period-summary:4:0`)
 - `subtitle`, TextBlock `styleConfiguration` - TextBlock-only secondary heading and bounded text-slot style contract
-- `gaugeShape`, `gaugeStartAtZero`, `gaugeMinimum`, `gaugeMaximum`, `gaugeMajorStep`, `gaugeMinorTicksPerStep`, `gaugeLogarithmic`, `gaugeShowRangeName`, `gaugeShowDistance` - Gauge-only: a Half Dial, Arc Dial or Solid dial whose scale fields mean what an XY chart's value-axis fields mean; a gauge shows one metric (one `dataItems` row) at one site, with the range it reads in and the distance to the nearest range edge under the value. Its style's `rangeColours` (`strong` or `asSet`) and `rangeRoomPercent` (0 to 50, default 10) set how the metric's ranges are drawn and the room past an open outer range
+- `gaugeShape`, `gaugeStartAtZero`, `gaugeMinimum`, `gaugeMaximum`, `gaugeMajorStep`, `gaugeMinorTicksPerStep`, `gaugeLogarithmic`, `gaugeShowRangeName`, `gaugeShowDistance` - Gauge-only: a Half Dial, Arc Dial or Solid dial whose scale fields mean what an XY chart's value-axis fields mean; a gauge shows one metric (one `dataItems` row) at one site, with the range it reads in and the distance to the nearest range edge under the value. Its style's `rangeColours` (`strong`, `asSet` or `custom` with a `rangeColourMap` colour per range colour family) and `rangeRoomPercent` (0 to 50, default 10) set how the metric's ranges are drawn and the room past an open outer range. An XY chart's style takes the same `rangeColours` and `rangeColourMap` (default `asSet`) for its columns and markers
 
 **CLI:**
 ```bash
@@ -550,6 +551,7 @@ A tenant's **fiscal year start** (`firstMonth`) sets how quarters and years are 
 **CLI:**
 ```bash
 cap security users get <id-or-email> --json
+cap security users save --file user.json --dry-run
 cap security users download-excel -o users.xlsx
 cap security users upload-excel -f users.xlsx --json
 ```

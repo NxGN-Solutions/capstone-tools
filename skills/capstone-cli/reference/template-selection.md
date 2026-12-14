@@ -166,7 +166,7 @@ cap reporting widgets table <widget-template-id> \
 ```
 
 Use `widgets xy-chart` when validating the dashboard XY render contract (`categoryAxes`, `valueAxes`, `chartSeries[].renderConfig`, `chartSeries[].metricMetadata`, `styleMetadata`, `diagnostics`, and no-data warnings).
-Use `widgets table` when validating the dashboard table contract (`timePeriodColumns`, `metricColumns`, `gridRows`, `metadataColumns`, and `totalCount`). Use `widgets get-data` when an agent needs the legacy CSV compatibility payload and does not need dashboard table-render metadata.
+Use `widgets table` when validating the dashboard table contract (`timePeriodColumns` with `summaryColumnIndexes` for a table's quarter and year columns, `metricColumns`, `gridRows`, `metadataColumns`, and `totalCount`). Use `widgets get-data` when an agent needs the legacy CSV compatibility payload and does not need dashboard table-render metadata.
 
 #### Verifying value selection (Ranking & filters)
 

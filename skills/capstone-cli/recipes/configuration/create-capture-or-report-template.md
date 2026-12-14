@@ -57,6 +57,8 @@ Decide how the template picks its rows:
 |---|---|---|
 | Exactly these metrics, in this order | `spreadsheetTemplateMetrics: [{ "metric": { "id": "..." }, "sortOrder": 0 }, ...]` | A picked list ignores the metric, discipline and framework attribute filters, and new metrics never appear until you add them. |
 | Every metric of some disciplines | no `spreadsheetTemplateMetrics`; `disciplines: [{ "id": "..." }]` | List every discipline whose metrics you want: a discipline does not bring the ones below it. New metrics in the listed disciplines appear on their own. |
+| Every metric of those disciplines except retired ones | as above, plus `metricAttributeFilters: [{ "id": "<attribute-type-id>", "selectedValues": [{ "id": "<Retired value id>" }], "exclude": true }]` | "Is not": metrics tagged with a selected value drop out; untagged and new metrics stay. A report without the same filter keeps showing the retired metric's history. `narrativeAttributeFilters` take `exclude` the same way. |
+| Every site except closed ones | `orgNodeAttributeFilters: [{ "id": "<Site Status type id>", "selectedValues": [{ "id": "<Closed value id>" }], "exclude": true }]` | Closed sites drop out; untagged and new sites stay. It runs after data permissions, Limit to and default sites, so it never adds a site. A closed site whose child stays in still shows, as that child's parent. Discipline and framework attribute filters take `exclude` too; a framework one drops a metric linked to any framework node with the value. |
 
 Row types (`includedDataTypes`) decide which kinds of rows show at all: capture takes Input and Narrative; a report
 also takes Calculation. A new capture template defaults to Input, a new report to Input and Calculation.
@@ -74,6 +76,7 @@ filter (`showOrgNodeFilter: false`) must resolve to exactly one site.
 | One site, periods down, metrics across | `dataGrouping: { "id": 0 }`, `showMetricsInColumns: true`, `showTimePeriodsInRows: true` |
 | Viewers regroup by site or discipline | `showDataGroupingFilter: true`, `allowedDataGroupingLevels: [{ "id": 1 }, { "id": 2 }]` |
 | Report: sites ordered by a figure | `rowOrder: { "metric": { "id": "..." }, "timePeriodOffset": 0, "highestFirst": true }` (site rows, no discipline or framework level above them) |
+| Report or table: each quarter and year after its months | `showQuarterColumn: true`, `showYearColumn: true` (Value, periods as columns; a table also needs metric values and no Against target) |
 
 Default to metrics as rows (`showMetricsInColumns: false`). With many metrics, columns make the grid too wide to
 use; keep metrics as columns for a small KPI set where the grid stays narrow, such as one period and a handful of

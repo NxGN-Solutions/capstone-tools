@@ -23,9 +23,9 @@ How a lock behaves:
 
 - **The newest lock or unlock over a value decides.** An unlock after a lock opens the cells it covers; a later lock
   closes them again.
-- **A lock covers every period that starts in its range, at every interval.** A year lock closes its quarters and
-  months. A lock on one month also closes the quarter (and the year, if the financial year starts then) that starts in
-  that month, and unlocking that quarter reopens the month. Lock the whole span you mean to close.
+- **A lock covers every period that lies wholly in its range, at every interval.** A year lock closes its quarters and
+  months. A lock on one month or quarter does not close the quarter or year that starts with it, and a week that runs
+  across either end of the range stays open. Lock the whole span you mean to close.
 - **A lock covers input values and narrative values**, including empty cells: nobody can capture a first value into
   a locked cell.
 - **Picking a site or discipline includes everything under it at the time of the lock.** A site added under that
@@ -159,7 +159,7 @@ Check with Step 4 that every cell is locked again.
 3. Checks the inputs and narratives for Q1 FY 25: nothing locked yet.
 4. Asks for the description, or proposes "Q1 FY 25 close".
 5. Runs `cap data data-lock lock --data-interval quarter --periods "Q1 FY 25" --org-nodes <top-site-id> --description "Q1 FY 25 close" --json`.
-6. Lists the values again: every cell shows `isLocked: true`. Notes that months starting in the quarter are closed too.
+6. Lists the values again: every cell shows `isLocked: true`. Notes that the quarter's three months are closed too, and the year is not.
 
 ---
 

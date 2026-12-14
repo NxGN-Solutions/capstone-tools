@@ -603,6 +603,11 @@ Table rules:
   a signal. Use `danger-subtle` fill for hard breaches, `warning-subtle` for
   watch items, `success-subtle` for in-range values. Band colours are registry
   tokens only; do not send hex.
+- Keep metric bands in the subtle tones for tables. Where an XY chart or gauge
+  needs stronger colours, set the chart's `styleConfiguration.rangeColours` to
+  `strong` (or `custom` with a `rangeColourMap`) instead of copying the bands
+  onto the chart; see Range colours in
+  [Create Widget Template](../recipes/configuration/create-widget-template.md).
 - The footnote **explains the color coding**: "Amber: open AR above $250k.
   Red: projected cost overrun."
 - `showConditionalFormatting` (default true) is a hard gate on the widget:
@@ -678,7 +683,8 @@ Figures in text read like the same figure on a card. Give each value token the
 format its card row uses, written last: `[<metric-id>]#format(M,2)` prints
 "1.53M tCO₂e" where the bare token prints "1,532,162.74 tCO₂e", and
 `[<metric-id>]|-1|#format(k,0)` formats the previous period's value. The parts
-are `0`–`6` decimals, `k`/`M`/`B`/`auto`, `%` and `+`; see
+are `0`–`6` decimals, `k`/`M`/`B`/`auto`, `%` and `+`, and for a rating on a
+list unit `text` (its words, the default), `number` or `text and number`; see
 [Create a widget template](../recipes/configuration/create-widget-template.md).
 
 ### 5.6 AI Summary

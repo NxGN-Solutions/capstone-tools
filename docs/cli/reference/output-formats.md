@@ -63,7 +63,7 @@ the live contract; the stable categories are:
 | `2` | Validation/client-actionable failure | Unknown command, invalid option, missing argument, local file/schema validation, not found, API `400`, `404`, `409`, or `422`. |
 | `3` | Authentication/tenant failure | Missing/expired auth, missing tenant, API `401` or `403`. |
 | `4` | Server/API/network failure | Network failure, API `429`, API `5xx`, malformed API response, or an async Excel upload that ended `Failed` (an input value upload with any row error ends `Failed`). |
-| `5` | Timeout | API `408` or CLI-controlled polling/command timeout. |
+| `5` | Timeout | API `408`, CLI-controlled polling/command timeout, or a request that took longer than the CLI waits (`cap config set timeout`, 30 seconds by default, up to 300). The message says how to raise the wait; check whether a change was saved before you repeat it. |
 | `6` | Partial result | Imports/uploads/checks that completed with row/item errors or strict audit findings. |
 
 Machine-readable errors are written to stderr in JSON mode. In output v2 they
@@ -270,10 +270,10 @@ inside CLI envelopes:
 | `cap data narrative-values history <id> --json` | `{ "tenant": "...", "narrativeValueId": "...", "changes": [NarrativeValueChangeDTO] }` |
 | `cap data change-requests list --json` | `{ "rows": [ChangeRequestGridRow], "totalCount": 3, "view": 4 }` (the API's list response; no tenant envelope). Each row's `id` is the id `get`, `validate` and `delete` take |
 | `cap data change-requests list --counts --json` | the same, plus `"counts": { "waitingOnMeRequests": 1, "waitingOnMeValues": 2, "raisedByMe": 3 }` |
-| `cap data change-requests get <id> --json` | the request itself (no tenant envelope): `id`, `changeRequestNumber`, `orgNode`, `changeRequestStatus`, `timePeriodType`, `timePeriods`, `changeRequestReason`, `note`, `statusChanges`, `inputs`, `narratives`, `workflowSteps` |
-| `cap data change-requests create --file <f> --json` (and `save`) | `{ "success": true, "id": "..." }`; no number, read it with `get` |
-| `cap data change-requests validate <id> --json` | `{ "id": "...", "result": "approved", "decisions": { "items": [ { "inputValueId": "...", "changeRequestId": "...", "outcome": "Approved", "valueStatus": 3 } ], "summary": { "approved": 1, "movedOn": 0, "recorded": 0, "rejected": 0, "skipped": 0 } } }` |
-| `cap data change-requests delete <id> --json` | `{ "success": true, "deleted": "..." }` |
+| `cap data change-requests get <number-or-id> --json` | the request itself, as the API returns it (no tenant envelope): `id`, `changeRequestNumber`, `orgNode`, `changeRequestStatus`, `timePeriodType`, `timePeriods`, `changeRequestReason`, `note`, `requestedBy`, `statusChanges`, `inputs`, `narratives`, `workflowSteps`, `listUnits` (for each input on a list unit, keyed by input id: the unit's `id`, `name` and `entries`, each with `id`, `number`, `name` and `translatedNames`; left out when no input is on a list), and your own rights on it: `userCanValidate`, `userCanEdit`, `userDecidableValueCount`, `userClashValueCount`. Each input and narrative carries its `discipline`. Each input and narrative value carries `validationStatus`, `awaitingLevelId`, `awaitingLevelName`, `userDecidedAtAwaitingLevel`, `decisions`, `access` (`CanDecide`, `OtherLevel` or `NoPermission`) and `clash` (other pending requests on the same value). An input value adds `value` and `originalValue` (the value it replaces); a narrative value adds the new `translations` and `comments` and the stored `originalTranslations`, `originalComments` and `originalAttachments`. The stored originals are filled only while the request is open (Draft or waiting for a decision). Each time period carries `name`, `timePeriodType` (the number), `startDate`, `endDate`, `parent` and `children`. A field with no value is left out |
+| `cap data change-requests create --file <f> --json` (and `save`) | `{ "success": true, "id": "...", "number": 9 }`; `number` is the request's CR number |
+| `cap data change-requests validate <number-or-id> --json` | `{ "id": "...", "result": "approved", "decisions": { "items": [ { "inputValueId": "...", "changeRequestId": "...", "outcome": "Approved", "valueStatus": 3 } ], "summary": { "approved": 1, "movedOn": 0, "recorded": 0, "rejected": 0, "skipped": 0 } } }` |
+| `cap data change-requests delete <number-or-id> --json` | `{ "success": true, "deleted": "..." }` |
 | `cap data data-lock lock|unlock --json` | `{ "tenant": "...", "success": true, "id": "...", "action": "lock|unlock", ... }` |
 
 Use `--json` for every step in an automated narrative workflow. Table output is
@@ -372,6 +372,10 @@ Site A   | Water Withdrawal  | Jan 2026 | 310.5
 2 value(s) shown from 2 row(s) (total rows: 2, skip: 0, take: 500)
 ```
 
+A report template with Quarter column or Year column on adds, after the picked periods each one holds, the stored
+figure for that quarter or financial year: its Period reads `Q3 FY 27` or `FY 27`. It is the figure the report shows at
+that interval, for the whole quarter or year even when only part of it was picked.
+
 With no data rows it prints `No data found for the specified template and filters.` and exits `0`.
 
 JSON mode returns the full nested response, not the flattened table:
@@ -379,7 +383,7 @@ JSON mode returns the full nested response, not the flattened table:
 | Field | Description |
 |-------|-------------|
 | `tenant` | Tenant display name |
-| `data` | The report grid: `timePeriodColumns`, `metricColumns`, `columnGroups`, `metadataColumns`, `rows` (each with `timePeriodColumns[]` cells holding `metricValue` or `metricColumns[]`), `totalCount`, `bands`, `orgNodes` and, on a completion template, the progress fields |
+| `data` | The report grid: `timePeriodColumns` (each with `name`, `startDate` and `timePeriodType`, the interval's number: 2 month, 3 quarter, 4 year), `summaryColumnIndexes` (the positions in `timePeriodColumns` of the template's quarter and year columns; an empty list when it has none), `metricColumns`, `columnGroups`, `metadataColumns`, `rows` (each with `timePeriodColumns[]` cells holding `metricValue` or `metricColumns[]`, in the same order as `timePeriodColumns`), `totalCount`, `bands`, `orgNodes` and, on a completion template, the progress fields |
 | `pagination` | `offset`, `limit` (the `--skip` and `--take` used) and `total` (`data.totalCount`) |
 | `filters` | The flag values the command was run with |
 | `warnings` | Fixed reminders, such as using `cap data time-periods list` for `--periods` values |
@@ -507,7 +511,10 @@ to the unit's configured prefix/suffix position.
 A metric token written with its own number format (`[metric-id]#format(M,2)`)
 is formatted with it: its span's `formattedValue` reads "1.53M tCO₂e", its
 `precision` is the precision shown, and its `tokenText` keeps the format as
-written.
+written. A token on a metric on a list unit (a rating) whose value is an entry
+has its words as `formattedValue` ("Major"), or "4" / "Major (4)" with
+`#format(number)` / `#format(text and number)`; `rawValue` stays the number.
+A `#trend` on such a token has no `trend` part and its `tokenKind` is a value.
 
 Narrative token spans (Info Card, Text Block and Table, `tokenKind: 4`) carry
 `sourceNarrativeId` and return the narrative value's plain text with line
@@ -521,6 +528,10 @@ Metric token spans and Info Card items can also be `NotApplicable` (`5`) when
 the metric is excluded at the org unit. The value is "n/a", with no unit, no
 bands and no warning. A metric token is `NotApplicable` only when the metric is
 excluded at every selected org unit.
+
+An Info Card item on a list unit also carries `listUnit` (`id` and `entries`, each
+with `number` and `name`; the unit `name` and entry ids are left blank), so a client can name the value's range by the
+entries it holds; it is left out for other units.
 
 Reading spans (`#reading`, and an Info Card's `#list`) carry `reading`:
 `displaySeverity`, `word`, `accessibleLabel` and `icon`, the range icon the
@@ -546,9 +557,12 @@ Top-level fields:
 | `styleMetadata` | array | Schema-limited style metadata for chart-internal elements such as series and axes |
 | `invertAxes` | boolean | The chart is drawn horizontally (bars across, periods on the left); series `renderConfig.orientation` says the same per series |
 | `showLegend` | boolean | Widget legend setting |
+| `showRangeInTooltip`, `showAxisHoverLabel` | boolean | The template's tooltip settings (default true). They change tooltips only: range labels are always sent |
+| `outlineInRangeColour` | boolean | True when the template's `styleConfiguration.rangeColours` is `strong` or `custom`: a range-coloured column is outlined in its range colour, not its series colour. False (the default) keeps the series outline |
 | `warnings` | array | Human-readable warnings, including no-data guidance |
 | `noData` | object/null | Structured no-data diagnostic when selected periods return no values |
 | `diagnostics` | array | Structured render diagnostics for automation and audit. Author notes such as `XyReferenceLineNoValue` (a reference-line row with no value, so no line is drawn) have severity `info` and are not part of `displayMetadata` or `accessibilityMetadata`: readers never see them |
+| `bridgeCompare` | object/null | A bridge whose bar follows the dashboard's comparison site: `ownOrgNodeId` and `ownName`, the site that bar starts on (null when you can't see that site). `null` for every other chart |
 | `referenceLines` | array/omitted | Lines and zones across the plot: `valueAxisName`, `value`, `toValue` (a zone), `label` (with the formatted value), `valueText` (the formatted value alone), `color` (hex), `strokeDashArray`, `width`, `source` (`fixed` from the axis, `metric` from a reference-line row), `dataItemIndex`, `showLabel` (false when the label is not drawn on the plot). A metric line over time also carries `showInLegend` and `showInTooltip` (its row's), `precision`, `symbol` and `symbolIsPrefix`, and, when its value changes or a period has none, `values` (one per category, `null` where none: it draws as a step and `value` is its last value) |
 | `valueRows` | array/omitted | Value rows drawn as chips under the categories: `name`, `sourceDataItemId`, `dataItemIndex`, `valueTexts` (one per category, the formatted text such as `+11.5 %`, `null` where none), `colours` and `textColours` (the range's background and text colour per category, tokens or hex; `null` leaves the default), `rangeLabels` (the range in words, as the tooltip shows it), `rangeIcons` (the range's icon) and `showInTooltip`. The range lists are omitted when the row has no ranges; the web and MCP leave the colours off while conditional formatting is off. `cap reporting widgets xy-chart` and `widget-templates preview` print them under `Value rows:`, e.g. `- YoY: Q1 FY 26: +11.5 % (0 % and above), Q2 FY 26: +12.1 % (0 % and above)` |
 | `height` | number/omitted | The plot's exact height in px while the chart is Fixed; omitted otherwise |
@@ -568,9 +582,20 @@ Value axes also carry `minimum`, `maximum`, `logarithmic`, `percentStacked`, `ma
 - `valueStates`: `ok`, `noData` or `notApplicable`
 - `pointFillColours`: the bar's hex colour: the row's own colour, else the chart's Series colour, else its row's slot in the chart's colours (`styleConfiguration.palette`), else charcoal
 
-`showScaleLabels` is true when the rows with a value share a unit and their scale ends are within 10× of each other; every row, including `noData` and `notApplicable` rows, then has that one scale and the series `symbol` is its unit. `cap reporting widgets xy-chart` and `widget-templates preview` print a bullet as a table: Metric, Value, Target, Against target and Reading. The author notes `XyBulletNoRanges`, `XyBulletNoGoodRange` and `XyBulletTargetNoValue` name a row that has no target.
+`showScaleLabels` is true when the rows with a value share a unit and their scale ends are within 10× of each other; every row, including `noData` and `notApplicable` rows, then has that one scale and the series `symbol` is its unit. The axis is then labelled in the magnitude the `numberFormat` entry of `styleMetadata` gives as `axisValue.magnitude` (the chart's choice, else one picked from the scale end), so every step reads alike, e.g. `$200M`. `cap reporting widgets xy-chart` and `widget-templates preview` print a bullet as a table: Metric, Value, Target, Against target and Reading. The author notes `XyBulletNoRanges`, `XyBulletNoGoodRange` and `XyBulletTargetNoValue` name a row that has no target.
 
-Series colours (`strokeColour`, `renderConfig.strokeColour`, `renderConfig.fillColour`) and reference-line `color` are hex. Band colours (`bulletFillColours`), bullet stroke colours and the colours in `styleMetadata` may be colour token names such as `danger` or `success-subtle`, as band colours are on Info Card and Table. A consumer that draws them resolves the token to its colour.
+**Scatter charts.** A chart with `chartKind` Scatter (id 3) returns one series of points, one per site, drawn upright (`invertAxes` false). `categoryAxes[0].categoryValues` names the sites in point order. Its `renderConfig` holds, one entry per point:
+- `values`: the Up value; `valueAxisKey` names the Up axis
+- `xValues`: the Across value; `xValueAxisKey` names the Across axis, drawn along the bottom; that value axis also carries `across: true`, which holds when no site has a point
+- `sizeValues`: the Size value, omitted without a Size row
+- `pointRadii`: the point's radius in px, by area: 28 for the largest Size value, at least 6 (6 for a value of zero or less, or none), 8 for every point without a Size row
+- `pointTexts`: the tooltip lines as the chart prints them, Across, Up and Size, each with its value and unit (and range when shown); under Average the Size line ends "a period (average)"
+- `pointFillColours`: the point's hex colour with formatting off; `bulletFillColours` its Up range colour with formatting on
+- `pointSiteKeys`: the site id, for opening the site
+
+Reference lines whose `valueAxisName` is the Across axis stand upright. A site missing an Across or Up value has no point; the author note `XyScatterSitesLeftOut` names it. `cap reporting widgets xy-chart` and `widget-templates preview` print a scatter as a table: Site, Across, Up and Size.
+
+Series colours (`strokeColour`, `renderConfig.strokeColour`, `renderConfig.fillColour`) and reference-line `color` are hex. Band colours (`bulletFillColours`), bullet stroke colours and the colours in `styleMetadata` may be colour token names such as `danger` or `success-subtle`, as band colours are on Info Card and Table. Under the template's range colours, `bulletFillColours` is the drawn colour (the strong shade's token, such as `danger`, or the template's own colour for the colour family, a token or `#RRGGBB`), while value-row `colours` stay as stored. A consumer that draws them resolves the token to its colour.
 
 Each `chartSeries[].renderConfig` is the authoritative render contract for that series:
 
@@ -781,9 +806,22 @@ Against target, FY 26. Scale: shared, 0 – 4
 `Scale: own per row` when the rows do not share one unit within 10×. `--json` carries the same in `againstTarget`
 (`rows[]` with the target, variance and reading text, `shareScale`, `scaleMin`, `scaleMax`).
 
+A table with a status column adds a `Status` column after the row name, with the label of the range each data row's
+value lands in (blank on group, total and unmarked rows, and while the widget's formatting is off), and a line after
+the table:
+
+```text
+Status reads Sep 2026.
+```
+
+`--json` carries it in `status`: `periodName`, `shape` (`Dot` or `RangeIcon`) and `rows[]` with `rowId`,
+`label` (the range's name, else its limits), `reading` (`NoVerdict`, `Good`, `Watch`, `Bad`), `colour` and `icon`. A row with no mark is left out.
+
 `widgets table` takes plural `--org-nodes`; `--data-interval` is optional (a table that fixes its interval reads at its
 own; a following table's interval is only the default). `widgets get-data` uses singular `--org-node`; its
-`--data-interval` works the same way.
+`--data-interval` works the same way. In both `get-data` CSVs a rating (a value picked from a list unit) is written as
+its words (`Major`, quoted when it holds a comma); a value that is not on the list keeps its
+number.
 
 ---
 

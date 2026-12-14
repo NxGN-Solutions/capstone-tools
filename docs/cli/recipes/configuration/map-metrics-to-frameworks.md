@@ -16,7 +16,7 @@
 Before starting, Claude should know:
 - [ ] Which framework items (names or paths) the user means
 - [ ] Which metrics, or which discipline, to link
-- [ ] Whether the user wants to add links, remove them, or make one framework item match another
+- [ ] Whether the user wants to add links, remove them, or copy one framework item's links to others
 
 **If missing:** Claude asks which framework and which metrics in Step 1.
 
@@ -97,14 +97,9 @@ metric anyway; use `save` above to change one framework item across many metrics
 
 **Purpose:** Give new framework items (a new edition, a sister standard) the same metrics as an existing one.
 
-> **CAUTION: copy replaces, it does not only add.** Copy makes each destination match the source. Every metric
-> linked to the source is linked to each destination, and every link on a destination whose metric is not linked to
-> the source is **removed**. A source with no links clears every destination. Before copying, list each destination
-> (Step 2 with `--linked-only`) and keep the output. To restore a removed link afterwards, `save` it again with
-> `"isSelected": true`.
-
-**Confirm with the user first:** "Copying will make <destinations> carry exactly the metrics of <source>. Their own
-links that <source> doesn't have will be removed: <list from Step 2>. Proceed?"
+Copy only adds. Every metric linked to the source is linked to each destination, and each destination keeps the links
+it already had. A metric linked to both stays linked once. To remove a link afterwards, `save` it with
+`"isSelected": false` (Step 3).
 
 **Command:**
 ```bash
@@ -112,7 +107,7 @@ cap model metric-framework-nodes copy <source-framework-node-id> <destination-id
 ```
 
 The first argument is the source ID, the second a comma-separated list of destination IDs. A destination equal to the
-source is skipped. To only add links, use `save` (Step 3) or an Excel upload (Step 5) instead.
+source is skipped.
 
 ---
 

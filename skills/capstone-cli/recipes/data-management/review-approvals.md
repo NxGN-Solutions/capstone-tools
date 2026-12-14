@@ -51,31 +51,17 @@ Two requests on the same value list each other under `Clashes`:
 ```
 
 - `Waiting On` names the level and how many values wait there.
-- `Clashes` lists other pending requests on the same value. Only one of them can be approved (Step 4).
+- `Clashes` lists other pending requests on the same value. Only one of them can be approved (Step 3).
 
 **If nothing waits:** the CLI prints `No change requests found.` To see decided requests:
 `cap data change-requests list --view all --status approved,rejected,partly-approved`.
 
 ---
 
-### Step 2: Get the Request Id
-
-The list shows numbers; `get` and `validate` take the id:
+### Step 2: Review the Request
 
 ```bash
-cap data change-requests list --number 7 --json | jq -r '.rows[0].id'
-```
-
-```
-<change-request-id>
-```
-
----
-
-### Step 3: Review the Request
-
-```bash
-cap data change-requests get <id>
+cap data change-requests get CR-0007
 ```
 
 **Output:**
@@ -86,28 +72,29 @@ Status        : Validation Required
 Reason        : Error in Capture
 Other Reason  : -
 Note          : Records from the second fuel card
+Requested By  : Tester A
 Org Node      : Operation 2 (Mining Group->Operation 2)
 Period Type   : Month
 Inputs        : 1
 Workflow Steps: 4
 
-Item                             | Period   | Value | Status              | Waiting On | Last Decision
----------------------------------+----------+-------+---------------------+------------+--------------
-Near misses reported (employees) | Aug 2026 | 710   | Validation Required | Validator  | -
+Item                             | Period   | Was | Value | Status              | Waiting On | Last Decision
+---------------------------------+----------+-----+-------+---------------------+------------+--------------
+Near misses reported (employees) | Aug 2026 | 702 | 710   | Validation Required | Validator  | -
 ```
 
-`Value` is the requested value. `get` does not show the value it replaces or who raised the request. Show the
-current value with `cap data input-values get <input-value-id>`, and the requester from the list's `Requested By`.
+`Was` is the stored value the request replaces, `Value` the requested one, and `Requested By` who raised it. An input
+on a list unit shows the entry with its number, for example `Moderate (2)` and `Severe (4)`.
 
 Present the request, then ask: approve or reject? A reject needs a reason.
 
 ---
 
-### Step 4: Decide
+### Step 3: Decide
 
 ```bash
-cap data change-requests validate <id> --result approve --comments "Records checked"
-cap data change-requests validate <id> --result reject --comments "Wrong period"
+cap data change-requests validate CR-0007 --result approve --comments "Records checked"
+cap data change-requests validate CR-0007 --result reject --comments "Wrong period"
 ```
 
 **Output:**
@@ -127,8 +114,8 @@ Error: Failed to validate change request: HTTP 400 Another change request is wai
 ```
 Ask which request should win. Reject the other one first, then approve:
 ```bash
-cap data change-requests validate <other-id> --result reject --comments "Keep CR-4"
-cap data change-requests validate <id> --result approve --comments "Records checked"
+cap data change-requests validate CR-0004 --result reject --comments "Keep CR-0007"
+cap data change-requests validate CR-0007 --result approve --comments "Records checked"
 ```
 ```
 Change request <change-request-id>: approved 0, moved on 0, rejected 1, skipped 0.
@@ -136,7 +123,7 @@ Change request <change-request-id>: approved 0, moved on 0, rejected 1, skipped 
 
 ---
 
-### Step 5: Confirm the Result
+### Step 4: Confirm the Result
 
 An approved value is written straight away:
 
@@ -145,7 +132,7 @@ cap data input-values get <input-value-id>
 ```
 ```
 Value      : 710
-Status     : Approved through CR-7
+Status     : Approved through CR-0007
 Locked     : Yes
 ```
 
@@ -187,7 +174,7 @@ when you leave out `--periods`.
 | "My change request is stuck" | `cap data change-requests list --search "<CR number or person>"` | `Waiting On` names the level that must decide. Many requests waiting on the same level usually means nobody holds that level for the discipline. |
 | "My value went back" / "Why was it rejected?" | `cap data change-requests list --view all --search "<metric>" --status rejected,partly-approved` | `Last Rejection` gives the level, who rejected it, when and their comment. `Clashes` lists other pending requests on the same value. |
 
-For the value-by-value detail of one request, run `cap data change-requests get <id>`.
+For the value-by-value detail of one request, run `cap data change-requests get CR-0007`.
 
 ---
 

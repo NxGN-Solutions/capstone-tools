@@ -128,7 +128,7 @@ a second input; rename it with `cap model inputs save` instead. The columns come
 |---|---|
 | Metric Properties | Name, Friendly Name, Description, Reference, Discipline Path, Unit of Measure, Precision, Data Interval, Bands |
 | Metric Applicability | Framework Assignments, Org Node Exclusions |
-| Input Properties | Org Structure Aggregation Method, Time Period Aggregation Method, Allow Forecasted Data, Require Validation, Require Data Capture |
+| Input Properties | Org Structure Aggregation Method, Time Period Aggregation Method, Allow Future Values (workbooks with the older "Allow Forecasted Data" header still upload), Require Validation, Require Data Capture |
 | Input Data Feed | Name, Description, Data Source, Data Source Instruction, Org Node Overrides |
 | Attributes | One column per attribute type |
 
@@ -181,6 +181,10 @@ cap <domain> <entity> upload-excel <filename>.xlsx --json
 > and axis rows replace the saved ones on upload: a metric row or an axis not in
 > the workbook is removed. One row can hold an axis and a metric; to keep the
 > axis, clear only that row's metric cells.
+
+> **Dashboard templates are checked one by one.** Each dashboard in the workbook is checked with the same rules as
+> `cap templates dashboard-templates lint`; a dashboard with errors is reported and skipped, and the rest are saved.
+> A dashboard row needs at least one section or widget row under it.
 
 > **Input uploads run in the background.** `cap model inputs upload-excel` sends the file, then waits for the result
 > (`--timeout-seconds`, default 600). If it times out, the upload keeps running: check it with

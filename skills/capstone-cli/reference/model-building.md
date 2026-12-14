@@ -27,6 +27,8 @@
 | 3 | None | Node-specific, doesn't roll up |
 | 4 | Roll Up | A child's value when any child has one (which child is not guaranteed when several do), else the node's own value |
 | 5 | Roll Down | The node's own value, else the nearest ancestor's value (assumptions, targets) |
+| 6 | Min | The lowest of the node's own value and its children's values (lowest pH, worst compliance %) |
+| 7 | Max | The highest of the node's own value and its children's values (peak dust, noise or concentration) |
 
 Org aggregation runs level by level, from the lowest nodes up, on each child's already rolled-up value, and blank
 values are skipped. So above the first level, Count counts children that have data (regions with data, not sites), and
@@ -171,7 +173,7 @@ so the lookup doesn't list it. For a horizontal chart set `invertAxes: true` wit
 | `orgNodeRowSelectionMode` | `0 Children`, `1 Descendants` | Applies when the grouping chain contains OrgNode. |
 | `includedDataTypes` | `0 Input`, `1 Calculation`, `2 Narrative` | The row types: a type that is off shows none and `save` clears its picks and filters. Empty or left out = Input and Calculation on create, the stored ones on update. |
 
-Table metric scope uses `metricDisciplineFilters`, `metricFrameworkFilters`, `metricAttributeFilters`, `disciplineAttributeFilters`, and `frameworkAttributeFilters` when `metricSelectionMode` is Dynamic. The legacy/report-template-compatible `disciplineNodeAttributeFilters` and `frameworkNodeAttributeFilters` fields are also accepted by the shared DTO surface. Static Table templates use explicit `dataItems[]` and ignore every filter; a table takes its metric types from `includedDataTypes` and ignores `metricTypeFilters`.
+Table metric scope uses `metricDisciplineFilters`, `metricFrameworkFilters`, `metricAttributeFilters`, `disciplineNodeAttributeFilters`, and `frameworkNodeAttributeFilters` when `metricSelectionMode` is Dynamic. A `metricAttributeFilters` entry with `"exclude": true` is "is not": untagged metrics stay in, so a retired-status attribute drops old metrics while new ones still appear. `disciplineNodeAttributeFilters` and `frameworkNodeAttributeFilters` entries take `exclude` the same way; an "is not" entry alone is not the filter a Dynamic widget needs. The legacy name-based `disciplineAttributeFilters` and `frameworkAttributeFilters` are still read, "is" only. Static Table templates use explicit `dataItems[]` and ignore every filter; a table takes its metric types from `includedDataTypes` and ignores `metricTypeFilters`.
 
 Table custom columns are controlled with `showMetricValue`, `metricPropertyColumns` (`MetricProperty` EnumDTO list; widget default `[]`), and `metricAttributeTypeIds`. With no `narratives[]` picked, narratives use their own filters: `narrativeDisciplineFilters`, `narrativeFrameworkFilters`, `narrativeMetricAttributeFilters`, `narrativeDisciplineNodeAttributeFilters`, `narrativeFrameworkNodeAttributeFilters`, and `narrativeAttributeFilters` (empty disciplines or frameworks = the table's scope: the dashboard's, limited to `metricFrameworkFilters`, with `metricDisciplineFilters` when the dashboard picks no discipline; set ones with no node inside that scope, counting children of a scope node, show no narratives).
 
@@ -271,7 +273,7 @@ Interval and aggregations by phase:
 |---|---|---|
 | Data interval | Where the formula runs: the cadence of its inputs | Only the default display interval: it runs at every enabled interval |
 | Time aggregation | Required. Sum for amounts | Not used by the engine; kept as stored |
-| Org aggregation | Required. Sum for amounts. Roll Down hides it from reports | Not used to work it out, but a widget that combines several selected sites (a centre value, an XY chart across sites) uses it. Set Average for a ratio or rate, Sum for an amount; avoid None, Roll Up and Roll Down |
+| Org aggregation | Required. Sum for amounts, Max or Min for the highest or lowest site (peaks). Roll Down hides it from reports | Not used to work it out, but a widget that combines several selected sites (a centre value, an XY chart across sites) uses it. Set Average for a ratio or rate, Sum for an amount, Max or Min for a peak; avoid None, Roll Up and Roll Down |
 | May use | Inputs, and Before Aggregations calculations with the same interval (anything else is blank) | Anything |
 
 A new calculation that adds up its results usually takes Sum and Sum. Check a calculation before saving it with `cap model calculations lint --file calculation.json` (or `--id <id>`): it reports the formula's errors with their line and column, refuses a missing phase or a missing aggregation when results add up, and warns when the phase differs from what the formula suggests (`PhaseDiffersFromSuggestion`), when an operand is blank (`BeforeOperandBlank`), when an input captured less often is split, put in the last period or blank first (`BeforeInputLongerThanInterval`; a repeated Average, Min or Max factor doesn't warn), or when Roll Down hides the results (`BeforeRollDownNotReported`). `cap model calculations lint --all` lists every calculation whose phase differs from its suggestion. See [Calculation Impact and Lint](./commands.md#calculation-impact-and-lint).
@@ -323,7 +325,7 @@ Model a value that holds unchanged for a period as an input with:
 | Time period aggregation | Average (2) | Repeated unchanged in every finer period, and averaged over coarser ones |
 | Org structure aggregation | Roll Down (5) | Captured once at the root and inherited by every node |
 
-Capture it at the root org node. An org node that needs a different value captures its own, and Roll Down fills only the nodes without one. Do not use Sum, which would divide the value across the finer periods, or Last Value, which puts it in the last finer period and 0 in the others.
+Capture it at the root org node. An org node that needs a different value captures its own, and Roll Down fills only the nodes without one. Set `allowFutureValues: true` when values are entered ahead of their period (next year's target, limit, rate or assumption); with it off, a value for a period after today is refused. Do not use Sum, which would divide the value across the finer periods, or Last Value, which puts it in the last finer period and 0 in the others.
 
 ### Missing data stays blank
 
@@ -343,7 +345,7 @@ At month, a quarterly count shows thirds (one exceedance in a quarter reads 0.33
 
 ### Targets
 
-- **Target:** an input, set up as a fixed value (above) with `allowForecastedData = true`, so targets for future periods can be entered (see [Input settings](#input-settings)).
+- **Target:** an input, set up as a fixed value (above) with `allowFutureValues = true`, so targets for future periods can be entered (see [Input settings](#input-settings)).
 - **Achievement % calculation** (After Aggregations), where 100 means on target in both directions:
   - Higher is better: `DIV([Actual] * 100, [Target], null)`.
   - Lower is better: `DIV([Target] * 100, [Actual], null)`.
@@ -379,6 +381,32 @@ Org-node exclusions hide a metric in capture and reports. Narrative exclusions (
 - **Saving in an override unit:** a value saved with `"unitOfMeasure"` set to the org-node override unit is converted to the metric unit only when a conversion exists **from the metric unit to the override unit**. Without it the save is rejected (`InvalidUnitOfMeasureConversion`).
 - **Values captured before a conversion existed:** values saved without a unit (or in the metric unit) are stored as typed. If they were really amounts in the override unit, re-save them with `"unitOfMeasure"` set to the override unit once the conversion exists, so they are stored in the metric unit.
 - **Different dimensions:** don't use a unit conversion between them (mass and volume, for example). Use a calculation with the density instead.
+
+### List units
+
+Use a list unit when each period's value is a choice, not an amount (a risk rating, a status, a maturity level). Values store the entry's number, and screens and outputs show its text.
+
+```json
+{
+  "name": "Impact",
+  "symbolPosition": { "id": 0, "name": "Suffix" },
+  "kind": { "id": 1, "name": "List" },
+  "entries": [
+    { "number": 1, "name": "Minor" },
+    { "number": 4, "name": "Major" },
+    { "name": "Severe" }
+  ],
+  "conversions": []
+}
+```
+
+- **Shape:** `kind` is `{ "id": 0, "name": "Conversion" }` (the default) or `{ "id": 1, "name": "List" }`. A list unit has no `symbol`, no `conversions` and at least one entry; no unit may convert to a list unit.
+- **Entries** are the full list, in the order capturers pick from. Each needs a `name` (its text in the request language), unique within the unit. Keep the `id` and `number` from `get --json`; an entry without a `number` gets the next one after the highest.
+- **Leave out to keep:** a save without `kind` keeps the kind, and without `entries` keeps the entries.
+- **Refused while used:** changing the kind while an input, calculation, site override or other unit's conversion uses the unit, and removing or renumbering an entry whose number a stored value holds. The error lists what uses it. Renaming and reordering are always allowed.
+- **Excel:** `download-excel` adds a Kind column and a List Entries sheet (Unit, Number, Text). On upload, a unit the sheet names gets exactly those entries; without the sheet, entries are kept.
+- **Saving values:** `cap data input-values save` takes an entry's name as `"value"` (`"Major"`), or its number; a name not on the list is refused, naming the entries.
+- **Aggregation:** a metric on a list unit takes time aggregation None, Last Value, Min or Max, and org None, Roll Up, Roll Down, Min or Max. Widgets follow it: they never sum or average its periods (see [Widget Time Period Aggregation](./widget-time-aggregation.md)).
 
 ### Verify
 
@@ -548,6 +576,13 @@ that returns `OrgNodeId`, `TimePeriod` and `Text`, one row per site and period:
   a rule is refused with an error on `narrativeDataFeeds`.
 - Leave `narrativeDataFeeds` out of a save to keep the stored feeds; send `[]`
   to remove them all.
+- A feed reads on its data source's schedule. To read one feed at other times,
+  give it its own `schedule`, the same object a data source takes (see
+  [Data Sources](commands.md#data-sources)), for example
+  `"schedule": { "cronExpression": "0 6 * * *", "timeZoneId": "Africa/Johannesburg" }`.
+  A feed sent without `schedule` goes back to its source's schedule. A schedule
+  that can't be saved is refused with `DataFeedScheduleInvalid`, naming the feed.
+  `get` shows each feed's schedule, or "same as data source".
 - Imported text is written in the default language. A `NULL` `Text` leaves a
   value alone, an empty `Text` clears it, and two rows for one cell are both
   skipped.
@@ -691,7 +726,7 @@ required fields set. Replace the discipline and unit ids it lists under `placeho
     "id": 1,
     "name": "Sum"
   },
-  "allowForecastedData": false,
+  "allowFutureValues": false,
   "requireValidation": false,
   "requireDataCapture": false,
   "inputDataFeeds": [
@@ -720,7 +755,7 @@ kept.
 |---|---|
 | `requireValidation` | `true`: a captured value starts as `ValidationRequired` and waits for the tenant's validation levels (an `autoValidate` band can approve it). `false`: it is stored `Approved`. Calculations use every value, whatever its status. |
 | `requireDataCapture` | `true`: each site and period without a value counts as pending work and as expected in capture and validation progress. It does not block a save with gaps. `false`: the input can still be captured, but gaps are not chased. |
-| `allowForecastedData` | Meant as *allow future values*: may a capturer enter a value for a period after today. Today only the input editor's capture preview reads it; capture and value uploads accept a future value either way. Turning it off keeps future values already entered (lint note `ForecastValuesExist`). |
+| `allowFutureValues` | May a value be saved for a period after today. Turn it on for budgets, plans, targets and forecasts; leave it off for data captured as it happens. Off, the current period of the input's interval (today, this week, month, fiscal quarter or fiscal year) still takes values and past periods are never checked; a new number for a later period is refused (`FuturePeriodNotAllowed`). Turning it off keeps values already stored for future periods (lint note `FutureValuesExist`); they can still be cleared. Renamed from `allowForecastedData`: create, save and lint refuse a file or request that still sends the old name (`AllowForecastedDataRenamed`), so an old file or an older CLI cannot save the setting off by accident. Chart data metadata and `cap model inputs get` (column **Allow Future**) use the new name too. |
 
 A site override can set `requireValidation` and `requireDataCapture` per site (see [Org-Node Overrides](#org-node-overrides-inputs-and-calculations)).
 
@@ -743,34 +778,50 @@ A save sends the **whole** `inputDataFeeds` list: a feed left out is removed, an
 collecting. Never save a payload holding only the feed you changed. Edit feeds by round trip:
 `cap model inputs get <id> --json` → edit `input.inputDataFeeds` → `cap model inputs save --file`.
 
+A feed on a SQL Server or PostgreSQL source reads on that source's schedule. To read one feed at other times, give it
+its own `schedule`, the same object a data source takes (see [Data Sources](commands.md#data-sources)). A feed saved
+without `schedule` goes back to its source's schedule, so keep the field when you round-trip. Other source types drop
+it. A schedule that can't be saved is refused with `DataFeedScheduleInvalid`, naming the feed. `get` shows each feed's
+schedule, or "same as data source".
+
+#### Ranges (bands)
+
+```json
+"bands": [
+  { "backgroundColor": "danger-subtle", "foregroundColor": "text-primary" },
+  { "lowerBoundValue": 90, "backgroundColor": "success-subtle", "foregroundColor": "text-primary", "autoValidate": true, "name": "On plan" }
+]
+```
+
 `bands` is optional. Omit the field (or send `null`) to leave stored bands unchanged on update. Send `[]` to clear them. A ladder list has an unbounded first band and later bands use exactly one of `lowerBoundValue` or `lowerBoundMetric`. An interval list may bound every row, including the first, with optional `upperBoundValue` / `upperBoundMetric`; list the in-spec interval first and leave outermost tails unbounded. Colours are registry tokens only. On an input, or an input's org-node override, `"requireComment": true` on a band asks for a comment when a value is captured in it; calculations and calculation overrides reject it. A `lowerBoundMetric`/`upperBoundMetric` must be another metric, may use any data interval, and may use another unit when a conversion exists in either direction: the bound is that metric's computed value for the same org node and period.
 
 On an input, a band may also set `"autoValidate": true` (default `false`). When the input requires validation and a saved value lands in that band, the value is stored `Approved` instead of `ValidationRequired`, and the change history records an Approve entry by System naming the band and its limits. If a limit cannot be resolved (for example a referenced metric has no value for that org node and period yet), the value needs validation as usual. The check runs only when a value is saved; editing bands later does not re-evaluate stored values. `autoValidate` is for input bands and input overrides: calculation saves, calculation overrides and template band overrides reject it. In the Excel Bands column, a trailing ` auto` on an entry sets it.
 
 Any band (on an input, a calculation, an org-node override, a spreadsheet-template row or a widget data item) may also set `"icon"`, shown before the value wherever the band's colours show: Info Card and Table widget values, spreadsheet report cells, and the data labels of XY column and bar series when they are set to show always (line and area labels show no icon). The icon is one of `circle-check`, `square-info`, `triangle-exclamation`, `octagon-xmark`, `flag` or `star`; any other value is rejected with `BandIconNotSupported`. Omit it (or send `null`) for no icon. A band may carry an icon and no colours. Icons follow conditional formatting, so a viewer who turns formatting off sees neither the colours nor the icons. In the Excel Bands column, ` icon=<id>` comes right after the colours and before ` auto` and ` !comment`, with `-` for no colours: `danger-subtle icon=octagon-xmark; 90:warning-subtle icon=triangle-exclamation; 100:- icon=flag`. An unknown id in a cell is reported as `BandIconNotSupported` for that row. XY chart data carries each point's icon in `bulletRangeIcons` beside `bulletRangeLabels` (`null` when no band has an icon).
 
+Any band may also set `"name"` (at most 40 characters; trimmed, and blank means none), for example `"Over budget"`. A named range is called by its name wherever the derived wording (`90 and above`, `Below 80`) would show: chart tooltips and value rows, gauges, Info Card, Table and report tooltips, the capture grid's comment prompt, change history and the dashboard summary; `bulletRangeLabels` carries it too. A longer name is rejected with `BandNameTooLong`. In the Excel Bands column the name goes first, in double quotes (`""` for a quote inside it): `"On plan" success-subtle; "Over budget" [Watch Limit]:danger-subtle icon=octagon-xmark`. A CLI built before range names drops `name` on a `get --json` → `save` round trip, so update the CLI before re-saving metrics or templates that have named ranges.
+
 A CLI older than this release does not know `icon`: a `get` → edit → `save` round trip through an older CLI saves the bands without their icons. Update the CLI before editing metrics or templates whose bands carry icons.
+
+A `lowerBoundMetric` / `upperBoundMetric` must be another metric (not the metric itself) and may use any data interval. Its unit of measure may differ from the owner's when a unit conversion exists between the two units in either direction; every bound is converted to the metric's unit at evaluation and shown in the node's display unit. With no conversion, the save rejects the band. A list metric compares only with a metric on the same list, either way; anything else is rejected as `BandMetricDifferentList`. When a conversion uses a factor metric that has no value for a period, that point is left unpainted. The same rule applies to template rows, widget data items and org-node overrides.
+
+#### Org-node overrides and exclusions
 
 **Org-node overrides with the input or calculation.** `cap model inputs save` and `create`, and `cap model calculations save` and `create` (and `lint --file` for both), take an optional `siteOverrides` list, saved with the metric in one transaction, as the web editor does:
 
 - Omit `siteOverrides` (or send `null`) to leave the stored overrides as they are. Change single rows with `cap model input-overrides save` (or `calculation-overrides save`) instead.
 - Send a list to replace the full set: one row per org node, in the [org-node override shape](#org-node-overrides-inputs-and-calculations). A stored override for an org node not in the list is deleted, and `[]` deletes them all. Each row is keyed by `orgNode.id`; its `id` and `metric` are ignored, so a new metric's overrides need neither. Every row needs `orgNode` and `unitOfMeasure`, and two rows for the same org node are rejected.
 - `lint` reports what `save` rejects: an empty row as `SiteOverrideEmpty`, a row without `orgNode` or `unitOfMeasure` as `SiteOverrideOrgNodeRequired` / `SiteOverrideUnitRequired`, two rows for one org node as `SiteOverrideDuplicate`, an org node or unit the tenant does not have as `SiteOverrideOrgNodeUnknown` / `SiteOverrideUnitUnknown`, and range limits typed as numbers in an override unit that has no conversion from the metric's unit as `SiteOverrideBandsUnitNotConvertible`.
+- List units are the same at every org node. The metric's own save keeps its overrides in line instead of rejecting them: on every save, every override, stored or sent, whose unit breaks the rule takes the metric's unit (so a move onto, off or between list units carries them), and an input on a list unit also gives its overrides its own `precision`. Ranges and the capture flags are kept. A list read with `get --json` before the move therefore still saves.
+
+**List units on single override saves.** `cap model input-overrides save` and `calculation-overrides save` reject an override that swaps a list unit in or out, and `upload-excel` reports it as an error on that row. The error is on `unitOfMeasure`: "… is a list unit, which is the same at every site" for a different unit on a metric on a list unit, and "… is a list unit, which only a metric on that list can use" for a list unit on a metric that holds numbers. On an input on a list unit, the sent `precision` is replaced by the input's own.
 
 **Org-node exclusions with the input or calculation.** The same saves take an optional `orgNodeExclusions` list: the org nodes where the metric is left out. Left out (or `null`) keeps the stored exclusions, a list is the whole set, and `[]` removes them all. To change one org node across many metrics, use `cap model metric-org-node-exclusions` instead ([recipe](../recipes/configuration/set-site-overrides-and-exclusions.md)).
 
 `cap model inputs get <id> --json` always includes the stored set as `input.siteOverrides` (`cap model calculations get <id> --json` as `calculation.siteOverrides`; `get-bulk` too), so piping the output to `save --file` keeps the overrides, and an edited list is saved as the full set. To save the metric without touching its overrides, remove the `siteOverrides` field (or set it to `null`).
 
-```json
-"bands": [
-  { "backgroundColor": "danger-subtle", "foregroundColor": "text-primary" },
-  { "lowerBoundValue": 90, "backgroundColor": "success-subtle", "foregroundColor": "text-primary", "autoValidate": true }
-]
-```
+#### Command
 
-A `lowerBoundMetric` / `upperBoundMetric` must be another metric (not the metric itself) and may use any data interval. Its unit of measure may differ from the owner's when a unit conversion exists between the two units in either direction; every bound is converted to the metric's unit at evaluation and shown in the node's display unit. With no conversion, the save rejects the band. When a conversion uses a factor metric that has no value for a period, that point is left unpainted. The same rule applies to template rows, widget data items and org-node overrides.
-
-**Command:**
 ```bash
 cat <<'EOF' | cap model inputs create --json
 { ... payload ... }
@@ -890,7 +941,7 @@ EOF
 
 ### Org-Node Overrides (Inputs and Calculations)
 
-`model input-overrides` and `model calculation-overrides` hold one row per metric and org node. A row overrides the unit of measure, precision, colour bands and, for inputs, `requireValidation` / `requireDataCapture` for that node only; the org nodes below it use the metric's settings.
+`model input-overrides` and `model calculation-overrides` hold one row per metric and org node. A row overrides the unit of measure, precision, colour bands and, for inputs, `requireValidation` / `requireDataCapture` for that node only; the org nodes below it use the metric's settings. A metric on a list unit keeps its unit at every org node (and an input on a list unit its precision), so for those metrics only the bands and the input flags differ by node.
 
 ```json
 {
@@ -940,7 +991,7 @@ refuses with a 400 that names the field and says why (exit code 2, `errors` unde
 - A spreadsheet-template row or widget data item that sets its own `bands` still wins for colour. Inheriting from the template ("use metric default") means the node's effective bands: the override's, else the metric's. Template rows do not change `requireComment` or `autoValidate`.
 - An input override may set `requireComment` and `autoValidate` on a band. They follow the list: `[]` turns both off, and `null` uses the input's bands and flags. Constant bounds stay in the override unit and are converted to the metric unit before the check. Calculation overrides reject both flags.
 
-An override applies only to its own org node; org nodes below it use the metric's settings. `get --json` returns `bands` (absent or `null` = the metric's bands); the table output shows `Bands: Metric bands`, `None (formatting off)` or the band count. `list` uses the same three labels in a Bands column (a discipline group row shows `-`). The override Excel workbook has a `Bands` column in the same compact text format as metric workbooks (`danger-subtle; 90:warning-subtle; [Target]:success/white`): blank uses the metric's bands, `none` turns formatting off, and a workbook without the column leaves stored bands unchanged. An input override cell accepts ` auto` and ` !comment`; a calculation override rejects both. Any override cell accepts ` icon=<id>`.
+An override applies only to its own org node; org nodes below it use the metric's settings. `get --json` returns `bands` (absent or `null` = the metric's bands); the table output shows `Bands: Metric bands`, `None (formatting off)` or the band count. `list` uses the same three labels in a Bands column (a discipline group row shows `-`). The override Excel workbook has a `Bands` column in the same compact text format as metric workbooks (`danger-subtle; 90:warning-subtle; [Target]:success/white`): blank uses the metric's bands, `none` turns formatting off, and a workbook without the column leaves stored bands unchanged. An input override cell accepts ` auto` and ` !comment`; a calculation override rejects both. Any override cell accepts ` icon=<id>` and a quoted range name before the entry.
 
 Capture, report and Table widget data responses carry `orgNodeBands` (metric id → org node id → bands) next to the metric-level `bands`, only for nodes whose effective bands differ; an empty list there means no formatting at that node.
 
@@ -993,7 +1044,7 @@ with HTTP 409 while an org node uses it). `get --json` prints `values` in this s
 | Command | Purpose | Use When |
 |---------|---------|----------|
 | `data input-values create` | **Get-or-create** one cell: returns the stored value, or a blank one (empty `id`) that is not stored until you `save` it | Checking whether a value exists at a business key, or getting a stored value's ID |
-| `data input-values save` | **Batch upsert** one or more values | Setting actual numeric values (new or update) |
+| `data input-values save` | **Batch upsert** one or more values | Setting values (new or update): numbers, or a list entry's name on a list input |
 
 **`create`** uses CLI flags (no JSON):
 ```bash
@@ -1274,7 +1325,7 @@ python3 generate_values.py > /tmp/values.json
 cap data input-values save --file /tmp/values.json --json
 ```
 
-This is the recommended approach when populating plan metrics, assumptions, or seed data across many org nodes and time periods. It's faster than Excel import and allows full control over the JSON structure.
+This is the recommended approach when populating plan metrics, assumptions, or seed data across many org nodes and time periods. Values for periods after today need inputs with `allowFutureValues: true`. It's faster than Excel import and allows full control over the JSON structure.
 
 ### List Response Structure
 
@@ -1454,6 +1505,7 @@ AVG([A], [B])                     Average of values
 ??                                Null coalesce operator
 ISFUTURE()                        True if period is in the future
 MIN(), MAX(), FIRST(), LAST()     Range aggregation
+ABS(x)                            Absolute value; blank stays blank
 IFNULL(a, b), COALESCE(a, b, ..) Null handling
 DIV(a, b[, fallback])            Safe division; the fallback defaults to 0
 SUMPRODUCT(r1, r2)               Sum of products
@@ -1515,18 +1567,17 @@ echo '[A] + [B]' | cap model formula-validation validate --json
 
 ## Workflow: Creating a New Calculation
 
-1. Identify which metrics to reference in the formula — use `cap model metrics list --json` to find the metric IDs for the target tenant
+1. Identify which metrics to reference in the formula — use `cap model metrics list --json` to find their names
 2. Choose the calculation phase (Before/After Aggregations)
 3. Choose aggregation methods: both are required Before Aggregations (Sum and Sum for amounts); After Aggregations only the org method is used, when a widget combines several selected sites (Average for a ratio or rate, Sum for an amount) — see Calculation Phases and Common Aggregation Patterns above
 4. Copy the Calculation payload template
-5. Fill in name, optional friendlyName, description, discipline ID, unit ID, and formula using metric ID references
+5. Fill in name, optional friendlyName, description, discipline ID, unit ID (both looked up in the target tenant), and a formula that references metrics by name (`[Metric Name]`)
 6. Run `cat <<'EOF' | cap model calculations create --json`
-7. Capture the returned ID from the `--json` response — needed if other calculations reference this one
-8. Verify with `cap model calculations get <new-id> --json`
+7. Verify with `cap model calculations get <new-id> --json`, using the id the create returns; other calculations reference this one by name, not by that id
 
 **Important notes:**
-- **Formula validation** happens at create time — the API checks syntax, verifies referenced metric IDs exist, and detects circular dependencies
-- **Duplicate names** are allowed — the system won't prevent creating a second calculation with the same name
+- **Formula validation** happens at create time — the API checks syntax, verifies every metric the formula names exists, and detects circular dependencies
+- **Names are unique** — no two metrics (inputs and calculations together) can share a name; `lint`, `create` and `save` refuse a name another input or calculation already uses with `NameNotUnique`
 - **Automatic engine pickup** — a `ComputableItemChange` message is published after create, so the calculation engine processes new calculations without manual intervention
 - **Computed values visibility** — `cap reporting computed-values query --metrics <new-id>` reads the new calculation directly, with no template. To see it in `computed-values list` or a download, a Report Template must show it. A report template without a picked list of metrics shows every calculation its row types and filters match, so new ones show up automatically; a template that picks its metrics shows only those, so add the new calculation to its `spreadsheetTemplateMetrics`. Check with `cap templates report-templates resolve-content --id <id>`.
 
@@ -1534,42 +1585,46 @@ echo '[A] + [B]' | cap model formula-validation validate --json
 
 ## Batch Calculation Creation
 
-When creating calculations that **reference other new calculations**, you need to create them in dependency order because formulas use metric IDs.
+Formulas reference metrics by name, so a set of calculations that build on each other needs no ID capture and the
+same payloads work in any tenant. Create them in dependency order: the save checks that every metric a formula names
+already exists.
 
 ### Strategy
 
-1. **Batch 1:** Create calculations that only reference existing metrics
-2. **Batch 2:** Capture Batch 1 IDs from `--json` responses, use them in Batch 2 formulas
-3. **Batch 3:** Capture Batch 2 IDs, use them in Batch 3 formulas
+1. **Batch 1:** Calculations that reference only existing metrics
+2. **Batch 2:** Calculations that reference Batch 1 calculations by name
+3. **Batch 3:** Calculations that reference Batch 2 calculations by name
+
+The discipline and unit ids are the only ids in the payload. They differ per tenant: look them up in the target tenant
+with `cap masterdata disciplines list --json` and `cap masterdata units list --json`.
 
 ### Example
 
 ```bash
-# Batch 1: Cost Per Unit (references existing Filler Throughput and Total Cost)
+# Batch 1: Cost Per Unit (references the existing Total Cost and Units Produced)
 cat <<'EOF' | cap model calculations create --json
 {
   "id": "<empty-id>",
   "name": "Cost Per Unit",
   "friendlyName": "Cost/unit",
   "discipline": { "id": "<cost-discipline-id>" },
-  "unitOfMeasure": { "id": "<usd-unit-id>" },
+  "unitOfMeasure": { "id": "<currency-unit-id>" },
   "dataInterval": { "id": 0, "name": "Day" },
   "precision": 2,
   "calculationPhase": { "id": 1, "name": "After Aggregations" },
   "orgStructureAggregationMethod": { "id": 1, "name": "Average" },
   "timePeriodAggregationMethod": { "id": 0, "name": "None" },
-  "formula": "DIV([<id>], [<id>], null)",
+  "formula": "DIV([Total Cost], [Units Produced], null)",
   "attributeValues": []
 }
 EOF
-# Returns: { "success": true, "id": "<id>" }
-# ^^^^^ Capture this ID for Batch 2
 
-# Batch 2: Margin Per Unit (references Batch 1's Cost Per Unit)
+# Batch 2: Margin Per Unit (references Batch 1's Cost Per Unit by name)
 cat <<'EOF' | cap model calculations create --json
 {
   ...
-  "formula": "[<id>] - [<id>]",
+  "name": "Margin Per Unit",
+  "formula": "[Price Per Unit] - [Cost Per Unit]",
   ...
 }
 EOF
@@ -1577,9 +1632,9 @@ EOF
 
 ### Tips
 
-- Always use `--json` output to capture the new ID from each create
+- Run `cap model calculations lint --file <payload>.json` first: it reports an unknown metric name or a name already in use
 - Verify each batch with `cap model calculations list` before proceeding
-- For large batches, consider scripting the ID capture and substitution
+- Keep the payloads: since they hold names, not ids, the same files rebuild the set in another tenant once its discipline and unit ids are filled in
 
 ---
 

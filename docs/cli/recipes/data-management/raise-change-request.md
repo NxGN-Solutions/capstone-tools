@@ -58,6 +58,7 @@ is simply edited (see [Enter Data](./enter-data.md)).
 
 ```json
 {
+  "id": "<new-id>",
   "changeRequestNumber": 0,
   "orgNode": { "id": "<org-node-id>" },
   "changeRequestStatus": { "id": 0 },
@@ -80,10 +81,15 @@ is simply edited (see [Enter Data](./enter-data.md)).
 }
 ```
 
+- `id`: a new id for each new request, for example from `uuidgen`. Keep it in the file: running `create` again with
+  the same file updates this request instead of raising a second one. A new request always needs a new `id` and
+  `changeRequestNumber` 0, also when you copy a file from another request or another tenant.
 - `changeRequestStatus` 0 saves a draft; 1 submits at once.
 - `timePeriodType`: 0 Day, 1 Week, 2 Month, 3 Quarter, 4 Year. Reasons: 0 Late Capture, 1 Error in Capture, 2 Audit,
   3 Other (add `otherReason`).
 - Put only the values that change in the request.
+- An input on a list unit (a rating or status picked from a list) takes an entry number. Look the entries up with
+  `cap masterdata units get <unit-id>`; any other number is refused when the request is saved.
 - The field rules are in [Change Requests](../../reference/commands.md#change-requests).
 
 ---
@@ -96,16 +102,19 @@ cap data change-requests create --file change-request.json
 
 **Output:**
 ```
-Created change request with ID: <change-request-id>
+Created change request CR-0009 with ID: <change-request-id>
 ```
 
-Run `create` once. It always makes a new request, so running it again (or retrying after a timeout) leaves a second
-draft. If unsure whether it went through, check `cap data change-requests list --view raised-by-me` first.
+If `create` timed out, or you are unsure it went through, run it again with the same file: while the request is a
+draft, it updates the same request and prints the same number. Once the request has been submitted (Step 4), running
+the file again changes nothing and says so:
+`Error: CR-0009 has already been submitted and is not changed; nothing was saved.` After a timeout, that means the
+first attempt went through: don't raise another request.
 
-Read the request back, with its number:
+Read the request back:
 
 ```bash
-cap data change-requests get <id>
+cap data change-requests get CR-0009
 ```
 
 ```
@@ -115,17 +124,19 @@ Status        : Draft
 Reason        : Error in Capture
 Other Reason  : -
 Note          : Near misses were double counted
+Requested By  : Tester A
 Org Node      : Operation 2 (Mining Group->Operation 2)
 Period Type   : Month
 Inputs        : 1
 Workflow Steps: 4
 
-Item                               | Period   | Value | Status | Waiting On | Last Decision
------------------------------------+----------+-------+--------+------------+--------------
-Near misses reported (contractors) | Aug 2026 | 780   | Draft  | -          | -
+Item                               | Period   | Was | Value | Status | Waiting On | Last Decision
+-----------------------------------+----------+-----+-------+--------+------------+--------------
+Near misses reported (contractors) | Aug 2026 | 786 | 780   | Draft  | -          | -
 ```
 
-`Value` is the requested value. `get` does not show the current value; the user saw it in Step 1.
+`Was` is the stored value the request replaces; `Value` is the requested value. Once the request is decided, `Was`
+shows `-`. An input on a list unit shows the entry with its number, for example `Severe (4)`.
 
 ---
 
@@ -135,14 +146,14 @@ Near misses reported (contractors) | Aug 2026 | 780   | Draft  | -          | -
 edited.
 
 ```bash
-cap data change-requests get <id> --json > change-request.json
+cap data change-requests get CR-0009 --json > change-request.json
 # set "changeRequestStatus": { "id": 1 } in the file, leave everything else as get returned it
 cap data change-requests save --file change-request.json
 ```
 
 **Output:**
 ```
-Saved change request with ID: <change-request-id>
+Saved change request CR-0009 with ID: <change-request-id>
 ```
 
 Send `statusChanges` back as `get` returned it: an entry left out is deleted from the request's history. Saving it
@@ -151,9 +162,9 @@ again changes nothing while it waits for its first decision; after that the save
 `get` now shows each value waiting at the first level:
 
 ```
-Item                               | Period   | Value | Status              | Waiting On | Last Decision
------------------------------------+----------+-------+---------------------+------------+--------------
-Near misses reported (contractors) | Aug 2026 | 780   | Validation Required | Validator  | -
+Item                               | Period   | Was | Value | Status              | Waiting On | Last Decision
+-----------------------------------+----------+-----+-------+---------------------+------------+--------------
+Near misses reported (contractors) | Aug 2026 | 786 | 780   | Validation Required | Validator  | -
 ```
 
 ---
@@ -174,15 +185,7 @@ Waiting on me: 1 requests (1 values) · Raised by me: 6
 9 | Validation Required | Error in Capture | Mining Group->Operation 2 | Month    | ... | Near misses reported (contractors) | Tester A     | 2026-12-03 | Validator (1) | -       | -
 ```
 
-The list shows numbers; `get`, `validate` and `delete` take the id. From a number:
-
-```bash
-cap data change-requests list --number 9 --json | jq -r '.rows[0].id'
-```
-
-```
-<change-request-id>
-```
+`get`, `validate` and `delete` take the number from the list (`CR-0009`, `CR-9` or `9`) or the id.
 
 `Clashes` names other pending requests on the same value: only one of them can be approved.
 
@@ -199,7 +202,7 @@ cap data input-values get <input-value-id>
 
 ```
 Value      : 780
-Status     : Approved through CR-9
+Status     : Approved through CR-0009
 Locked     : Yes
 ```
 
@@ -226,12 +229,14 @@ validation bands also gets its usual automatic check on the new value.
 A rejected request is final. `get` shows who rejected it and why:
 
 ```
-Item                               | Period   | Value | Status   | Waiting On | Last Decision
------------------------------------+----------+-------+----------+------------+---------------------------------------------------------
-Near misses reported (contractors) | Aug 2026 | 775   | Rejected | -          | Rejected · Manager · Tester A · 2026-12-03: wrong period
+Item                               | Period   | Was | Value | Status   | Waiting On | Last Decision
+-----------------------------------+----------+-----+-------+----------+------------+---------------------------------------------------------
+Near misses reported (contractors) | Aug 2026 | -   | 775   | Rejected | -          | Rejected · Manager · Tester A · 2026-12-03: wrong period
 ```
 
-To propose corrected values, raise a new request (Step 2). Don't reopen the rejected one. Saving it back as `get`
+To propose corrected values, raise a new request (Step 2) with a new `id` and `changeRequestNumber` 0. Don't reopen
+the rejected one: running its first file again is refused (`Error: CR-0009 is already Rejected; give a new request a
+new id and number 0.`). Saving it back as `get`
 returned it is refused (`Error: Failed to save change request: HTTP 400 A change request can only be saved as a draft
 or submitted for validation.`). Saving it with its `statusChanges` removed and status 0 would reopen it, but that deletes the
 rejection and its history.
@@ -241,7 +246,7 @@ rejection and its history.
 ### Step 8: Delete a Draft
 
 ```bash
-cap data change-requests delete <id>
+cap data change-requests delete CR-0009
 ```
 
 ```
@@ -265,6 +270,7 @@ delete is refused: `An approved change request cannot be deleted.`
 | `Only the person who created this change request, or a data administrator, can change it.` | Saving someone else's request | Ask the person who raised it |
 | `Change request organization node is not available for capture.` | The org node id is empty or unknown, or the site belongs to an org node template | Use the organization's own site id |
 | `Other comments are required when comment type is 'Other'` | Reason Other without `otherReason` | Add `otherReason` |
+| `<input>, <period>: 7 is not an entry of <unit>. Pick one of: Minor (1), Severe (4).` | A value on a list unit that is not one of its entry numbers (a period without a `name` is named by its start date) | Use one of the numbers the message lists |
 | HTTP 403 | Missing a Manage permission or capture permission on an item | Ask an administrator for the permission |
 
 ---

@@ -107,6 +107,12 @@ cap system configuration-history list --type Input --limit 500 --offset 500 --js
 
 The default page is 100 rows; `--limit` takes up to 1000.
 
+To keep every matching row in one spreadsheet instead, download it with the same filters (up to 100,000 changes):
+
+```bash
+cap system configuration-history download-excel --type Input -o input-changes.xlsx
+```
+
 ---
 
 ## Example Interaction

@@ -58,7 +58,7 @@ A gauge shows **one metric** at **one site**:
 | `gaugeMajorStep` | The distance between two labels, in the metric's unit. Above 0, and not on a log scale. The automatic ends round out to whole steps. |
 | `gaugeMinorTicksPerStep` | 0 to 9 unlabelled marks between two labels when a step is set; `null` draws one. |
 | `gaugeLogarithmic` | A log scale. It can't start at zero or hold a minimum or a range edge at or below 0; a value at or below 0 pins the needle at the low end. |
-| `gaugeShowRangeName` | Default `true`: show the name of the range the value reads in. |
+| `gaugeShowRangeName` | Default `true`: show the name of the range the value reads in: the band's `name` when it has one (`"Over limit"`), else its limits (`2 and above`). |
 | `gaugeShowDistance` | Default `true`: show the distance to the nearest range edge, for example "0.03 above 2.00". |
 
 These scale fields mean what an XY chart's value-axis fields mean. An automatic
@@ -79,9 +79,14 @@ The arcs are the value's ranges:
   How they are drawn is the style's `rangeColours`:
   - `strong` (the default when unset): each range in the strong shade of its
     meaning, so a pale red range is drawn red;
-  - `asSet`: each range in the colours set on it, as table cells paint them.
+  - `asSet`: each range in the colours set on it, as table cells paint them;
+  - `custom`: each range in the colour `rangeColourMap` gives its colour family.
+    The keys are `positive` (green ranges), `caution` (amber), `negative` (red),
+    `informational` (blue) and `neutral` (grey); each value is a colour token or
+    a `#RRGGBB` hex. A family left out is drawn in its strong shade.
 
-The range name under the value keeps the range's own colours either way. With
+A range stored in a hex that is no family's colour is drawn as stored in every
+mode. The range name under the value keeps the range's own colours either way. With
 conditional formatting off (`showConditionalFormatting: false`, or the viewer's
 switch when `allowConditionalFormattingToggle` lets them), the arcs are grey.
 
@@ -104,8 +109,8 @@ chart does. A set minimum or maximum gets no room: it holds.
 | `arc` | `backgroundColor` (the track, and the plain arc when there are no ranges) and `opacity`. |
 | `needle` | `backgroundColor` only. |
 
-Beside the slots sit `rangeColours` (`strong` or `asSet`) and `rangeRoomPercent`
-(0 to 50). Colours are registry tokens from
+Beside the slots sit `rangeColours` (`strong`, `asSet` or `custom`),
+`rangeColourMap` (read only under `custom`) and `rangeRoomPercent` (0 to 50). Colours are registry tokens from
 `cap meta lookups get color-tokens` or `#RGB` / `#RRGGBB` / `#RRGGBBAA` hex.
 
 ```json
@@ -123,8 +128,23 @@ Beside the slots sit `rangeColours` (`strong` or `asSet`) and `rangeRoomPercent`
 }
 ```
 
-Errors: `GaugeStyleRangeColoursInvalid` for a value other than `strong` or
-`asSet`, `GaugeStyleRangeRoomInvalid` outside 0 to 50.
+For your own colours per family:
+
+```json
+{
+  "styleConfiguration": {
+    "rangeColours": "custom",
+    "rangeColourMap": { "negative": "#7a271a", "caution": "warning" }
+  }
+}
+```
+
+Errors: `GaugeStyleRangeColoursInvalid` for a value other than `strong`,
+`asSet` or `custom`, `RangeColourMapInvalid` for a map colour that is neither a
+token nor a six-digit hex (`#RGB` and `#RRGGBBAA` are refused),
+`GaugeStyleRangeRoomInvalid` outside 0 to 50, `StyleSlotInvalidShape` when
+`rangeColourMap` is not an object, and `StyleSlotUnsupported` for a family name
+other than the five.
 
 ## Step 7: Preview, Save and Verify
 

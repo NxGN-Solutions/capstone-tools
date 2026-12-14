@@ -89,6 +89,7 @@ cap masterdata units list --json
 - Mass metrics: kg, tonnes, lbs
 - Count metrics: count, FTE, headcount
 - Rates: per hour, per 100 employees
+- A choice per period (a rating, a status): a list unit, `Kind` List (see [List units](../../reference/model-building.md#list-units))
 
 **Present to user:**
 ```
@@ -136,6 +137,10 @@ How should a parent site's value be worked out from its own value and its sites 
 ├──────────────┼─────────────────────────────────────────────────┤
 │ None         │ Node-specific, doesn't roll up                  │
 │              │ Example: Site-specific certification status     │
+├──────────────┼─────────────────────────────────────────────────┤
+│ Max / Min    │ The highest / lowest site below, or the node's  │
+│              │ own value when that is higher / lower           │
+│              │ Example: Peak dust reading at any station       │
 └──────────────┴─────────────────────────────────────────────────┘
 ```
 
@@ -181,6 +186,8 @@ How should a quarter or year be worked out from the months in it?
 | Percentages | Average | Average |
 | Scores | Average | Average |
 | Targets, factors, limits | Roll Down | Average |
+| Peak readings (dust, noise, concentration) | Max | Max |
+| Lowest readings (pH, compliance %) | Min | Min |
 
 ---
 
@@ -198,7 +205,7 @@ How should a quarter or year be worked out from the months in it?
 - "How often will this data be captured?"
 - Default to Monthly if user is unsure
 
-**Fixed values** (targets, limits, conversion and emission factors, exchange rates, assumptions) use Average time aggregation and Roll Down org aggregation, captured at the root org node. For the data interval, use the interval at which the value changes, and default to Year because it means the fewest values to capture. A monthly exchange rate uses Month. See the Modelling Rules in the [Model Building Reference](../../reference/model-building.md#modelling-rules).
+**Fixed values** (targets, limits, conversion and emission factors, exchange rates, assumptions) use Average time aggregation and Roll Down org aggregation, captured at the root org node. For the data interval, use the interval at which the value changes, and default to Year because it means the fewest values to capture. A monthly exchange rate uses Month. Set `allowFutureValues: true` when values are entered ahead of their period, such as next year's targets or rates. See the Modelling Rules in the [Model Building Reference](../../reference/model-building.md#modelling-rules).
 
 > **Warning:** Changing an input's data interval later deletes all of its captured values, including locked ones. Choose the interval carefully. Before any interval change, export the values with `cap data input-values download-excel` so you can reload them.
 
@@ -244,7 +251,7 @@ Save the payload as `input.json`:
   "precision": 0,
   "orgStructureAggregationMethod": { "id": 0, "name": "Sum" },
   "timePeriodAggregationMethod": { "id": 1, "name": "Sum" },
-  "allowForecastedData": false,
+  "allowFutureValues": false,
   "requireValidation": false,
   "requireDataCapture": false,
   "inputDataFeeds": [
@@ -417,7 +424,7 @@ cat <<'EOF' | cap model inputs create --json
   "precision": 0,
   "orgStructureAggregationMethod": { "id": 0, "name": "Sum" },
   "timePeriodAggregationMethod": { "id": 1, "name": "Sum" },
-  "allowForecastedData": false,
+  "allowFutureValues": false,
   "requireValidation": false,
   "requireDataCapture": false,
   "inputDataFeeds": [],

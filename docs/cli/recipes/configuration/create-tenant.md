@@ -46,7 +46,7 @@ jq '.payload | .name = "Northwind Operations" | .firstMonth = {"id": 7} | .users
 | `name` | The tenant's name; at most 250 characters |
 | `firstMonth` | The fiscal year's first month, `{"id": 1}` (January) to `{"id": 12}` |
 | `firstDay` | The first day of the week, `{"id": 0}` (Sunday) to `{"id": 6}` (Saturday) |
-| `firstYear`, `lastYear` | The model's first fiscal year, named by the calendar year it ends in; `lastYear` is optional |
+| `firstYear`, `lastYear` | The model's first and last fiscal years, named by the calendar year they end in. Selectable periods, calculations and data feeds stop at the end of `lastYear`; without it they run to the end of the fiscal year after the current one. Uploads do not check it: a value for a later period is saved but never calculated |
 | `timePeriodTypes` | At least one of `{"id": 0}` Day, `1` Week, `2` Month, `3` Quarter, `4` Year |
 | `validationLevels`, `changeRequestLevels` | `name`, `sortOrder` and `approvalRule`: `{"id": 0}` First Wins or `{"id": 1}` Consensus |
 | `provisioningMode` | Who can join: `{"id": 0}` Manual (an administrator adds each member, the default), `1` Auto (added on first sign-in, with the `defaultRoleTemplate` roles), `2` Approval (people ask, an administrator approves) |

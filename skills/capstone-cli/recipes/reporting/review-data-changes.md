@@ -69,6 +69,8 @@ cap data changes list --site <site-id> --since 2026-11-30 --until 2026-12-06
 The table shows When, Metric, Site, Period, How, Change, Before -> After, Unit, Who and Status after. A long text or
 description is cut in the table; `--json` keeps descriptions and comments whole, while a narrative's `beforeText`
 and `afterText` arrive as a 200-character preview. A decision row shows its comment (the reason) in Before -> After.
+An input on a list unit shows each side as its entry and number, `Moderate (2) -> Major (3)`, named from today's
+list; in `--json` its `beforeText` and `afterText` hold the entry names beside `previousValue` and `newValue`.
 
 ### Step 3: Narrow it down
 
@@ -100,7 +102,8 @@ With `--json`, `data` holds the rows and `pagination.total` the number of matche
 `kind` (`0` input, `1` narrative, `2` data lock), `name`, `site`, `period`, `how.name`, `sourceName`,
 `changeRequestNumber`, `change.name`, `previousValue`, `newValue`, `precision`, `unit`, `beforeText`, `afterText`,
 `who`, `statusAfter.name`, `awaitingLevel`, `olderLine`, and on a decision `level`, `decision.name`,
-`decidedVia.name` and `comment`. `olderLine` is `true` on a line recorded before the log kept how a change arrived:
+`decidedVia.name` and `comment`. `beforeText` and `afterText` hold a narrative's text, or a list input's entry names for
+`previousValue` and `newValue` (null for a number that is no entry). `olderLine` is `true` on a line recorded before the log kept how a change arrived:
 its level, numbers and status after were not recorded, so read its `description`.
 
 ### Step 6: Page through a long log

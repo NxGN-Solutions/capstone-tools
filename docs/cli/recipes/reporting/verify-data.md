@@ -147,6 +147,12 @@ A table with against target on adds `Target`, `Variance` and `Reading` columns a
 `Against target, FY 26. Scale: shared, 0 – 4` (or `Scale: own per row`). Check each data row's Reading (Good, Watch or
 Bad) against the metric's ranges or target metric; group and total rows leave the three columns blank.
 
+#### Table: status column
+
+A table with a status column prints `Status` after the row name and `Status reads <period>.` after the table. Check
+each data row's status against the range its value in that period lands in (the value column the line names). A blank
+status means no value, no ranges, or the widget's formatting is off.
+
 For Table widgets, use both paths when validating full functionality: `widgets table` verifies the dashboard render contract, while `widgets get-data` verifies the legacy CSV compatibility output.
 
 ---

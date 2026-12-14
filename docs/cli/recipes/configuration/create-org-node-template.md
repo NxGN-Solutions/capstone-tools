@@ -150,7 +150,7 @@ values calculated on them. The physical org nodes are not touched.
 |---|---|---|
 | `InvalidFilterValue` | A value name or a value of another type in `selectedValues` | Use `valueDetails[].id` from Step 1 |
 | `Grouping Nodes Only requires at least one grouping.` | Visibility mode 1 with no grouping | Add a grouping, or use mode 0 |
-| 409 `Org node template already exists.` | A new template with a taken name | Pick another name, or `get` the existing one and `save` it |
+| `NameNotUnique` | A new template with a taken name | Pick another name, or `get` the existing one and `save` it |
 | The root repeats under every group (`Coal->Mining Group->...`) | Mode 0 with groups that have no org node of their name | Step 6 |
 | Targets blank on the groups | `RollDownBlankOnUnanchoredGroups` | Step 6 |
 | Many org nodes under `Unknown` | They have no value for the grouping attribute, on themselves or above | Set the value on them or on a parent |
