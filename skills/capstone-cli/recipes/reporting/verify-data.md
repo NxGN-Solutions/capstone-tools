@@ -147,6 +147,13 @@ A table with against target on adds `Target`, `Variance` and `Reading` columns a
 `Against target, FY 26. Scale: shared, 0 – 4` (or `Scale: own per row`). Check each data row's Reading (Good, Watch or
 Bad) against the metric's ranges or target metric; group and total rows leave the three columns blank.
 
+#### Table: share of site
+
+A table with a share of the site prints `<period> / % of <site>` after each switched-on metric. Check one row by hand:
+its value over the Total row's value for that period, to one decimal. Shares are rounded on their own, so a column can
+add up to 99.9% or 100.1%. A `-` means the row or the site has no value you may see, the site's value is zero, or the
+metric no longer adds up across sites (the template editor then warns).
+
 #### Table: status column
 
 A table with a status column prints `Status` after the row name and `Status reads <period>.` after the table. Check

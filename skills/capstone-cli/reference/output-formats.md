@@ -531,7 +531,10 @@ excluded at every selected org unit.
 
 An Info Card item on a list unit also carries `listUnit` (`id` and `entries`, each
 with `number` and `name`; the unit `name` and entry ids are left blank), so a client can name the value's range by the
-entries it holds; it is left out for other units.
+entries it holds; it is left out for other units. Gauge values (`value.listUnit`, `value.listValueDisplay`), pie slices
+and a Metric value centre (`listUnit`) carry it the same way; a gauge's `value.value` and a slice's or centre's
+`formattedValue` already name the entry,
+and over ratings a gauge has no distance, a pie's Total centre shows `–` and its Other slice only its share.
 
 Reading spans (`#reading`, and an Info Card's `#list`) carry `reading`:
 `displaySeverity`, `word`, `accessibleLabel` and `icon`, the range icon the
@@ -552,8 +555,8 @@ Top-level fields:
 | `id` | GUID | Widget/template identifier from the render response |
 | `title` | string/null | Widget title |
 | `categoryAxes` | array | Category axis definitions and rendered category labels |
-| `valueAxes` | array | Value axis definitions, titles, and dynamic-axis flags |
-| `chartSeries` | array | Rendered series; each item can include legacy fields plus `renderConfig` and `metricMetadata` |
+| `valueAxes` | array | Value axis definitions, titles, and dynamic-axis flags. An axis whose series all read one list unit (a rating) with one `listValueDisplay`, none stacked, also carries `listUnit` and `listValueDisplay`: the axis names its entries |
+| `chartSeries` | array | Rendered series; each item can include legacy fields plus `renderConfig` and `metricMetadata`. A series on a list unit also carries `listUnit` (`id` and `entries`, each with `number` and `name`) and `listValueDisplay` (`Text`, `Number` or `TextAndNumber`; omitted means Text); its `displayMetadata` texts already read as entries, and `xy-chart` and `preview` print each value as its entry, such as `Jan 2026: Major (4)` |
 | `styleMetadata` | array | Schema-limited style metadata for chart-internal elements such as series and axes |
 | `invertAxes` | boolean | The chart is drawn horizontally (bars across, periods on the left); series `renderConfig.orientation` says the same per series |
 | `showLegend` | boolean | Widget legend setting |
@@ -591,9 +594,14 @@ Value axes also carry `minimum`, `maximum`, `logarithmic`, `percentStacked`, `ma
 - `pointRadii`: the point's radius in px, by area: 28 for the largest Size value, at least 6 (6 for a value of zero or less, or none), 8 for every point without a Size row
 - `pointTexts`: the tooltip lines as the chart prints them, Across, Up and Size, each with its value and unit (and range when shown); under Average the Size line ends "a period (average)"
 - `pointFillColours`: the point's hex colour with formatting off; `bulletFillColours` its Up range colour with formatting on
-- `pointSiteKeys`: the site id, for opening the site
+- `pointSiteKeys`: the site id, for opening the site; omitted when the points are a metric attribute's values
+- `pointOffsets`: the point's shift in px, `[right, up]`, so points on the same Across and Up values sit side by side (up to three a column, a diameter plus 6 px apart); omitted when no two points share one
 
-Reference lines whose `valueAxisName` is the Across axis stand upright. A site missing an Across or Up value has no point; the author note `XyScatterSitesLeftOut` names it. `cap reporting widgets xy-chart` and `widget-templates preview` print a scatter as a table: Site, Across, Up and Size.
+With a Colour row (role 9), `bulletFillColours` (and the range label and icon) come from the Colour row; each `pointTexts` line keeps its own row's range, and the Colour row's value is a line after Size.
+
+**Scatter by metric attribute.** With `scatterPointAttributeTypeId` and `scatterRowAttributeTypeId` set, `categoryAxes[0].categoryValues` names the point attribute's values (SR-01, SR-02 …) in natural order, and the points read the site the request names. `pointTexts` ends with the Up metric's other attribute values (`Risk owner: CFO`). Author notes: `XyScatterPointsLeftOut` names the points missing an Across or Up value, `XyScatterPointShared` says two metrics fit one point and part (the first by name is drawn), `XyScatterRowNeedsMatchValue` names a row whose metric has no value of the Rows match by attribute.
+
+Reference lines whose `valueAxisName` is the Across axis stand upright. A site missing an Across or Up value has no point; the author note `XyScatterSitesLeftOut` names it. `cap reporting widgets xy-chart` and `widget-templates preview` print a scatter as a table: Site (Point when the points are attribute values), Across, Up and Size, then Details (the Colour line and attribute lines) when a point has more lines.
 
 Series colours (`strokeColour`, `renderConfig.strokeColour`, `renderConfig.fillColour`) and reference-line `color` are hex. Band colours (`bulletFillColours`), bullet stroke colours and the colours in `styleMetadata` may be colour token names such as `danger` or `success-subtle`, as band colours are on Info Card and Table. Under the template's range colours, `bulletFillColours` is the drawn colour (the strong shade's token, such as `danger`, or the template's own colour for the colour family, a token or `#RRGGBB`), while value-row `colours` stay as stored. A consumer that draws them resolves the token to its colour.
 
@@ -805,6 +813,11 @@ Against target, FY 26. Scale: shared, 0 – 4
 
 `Scale: own per row` when the rows do not share one unit within 10×. `--json` carries the same in `againstTarget`
 (`rows[]` with the target, variance and reading text, `shareScale`, `scaleMin`, `scaleMax`).
+
+A table with a share of the site adds `<period> / % of <site>` after each switched-on metric's value column, with each
+row's share of the dashboard site's own figure (`1.0%`, `<0.1%`, `-` when blank) and `100.0%` on the Total row.
+`--json` carries the same in `share` (`siteName`, `metricIds`, `rows[]` with `rowId` and `cells[]`, `total`; each cell
+has `metricId`, `periodIndex`, `value` and `text`).
 
 A table with a status column adds a `Status` column after the row name, with the label of the range each data row's
 value lands in (blank on group, total and unmarked rows, and while the widget's formatting is off), and a line after

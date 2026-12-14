@@ -608,9 +608,11 @@ cap <domain> lookups get <name> [--json]
 | Domain | Available Lookups |
 |--------|-------------------|
 | `model` | `metric-types`, `time-period-types`, `time-period-aggregation-methods`, `org-structure-aggregation-methods`, `calculation-phases` |
-| `templates` | `widget-sizes`, `widget-types`, `data-grouping-types`, `data-range-modes`, `metric-selection-modes`, `metric-partitioning-modes`, `partitioning-rank-modes`, `org-node-row-selection-modes`, `org-node-template-types`, `org-node-template-visibility-modes`, `pie-chart-types`, `xy-chart-data-item-types` |
+| `templates` | `widget-sizes`, `widget-types`, `data-grouping-types`, `data-range-modes`, `metric-selection-modes`, `metric-partitioning-modes`, `partitioning-rank-modes`, `time-period-aggregation-methods`, `org-node-row-selection-modes`, `org-node-template-types`, `org-node-template-visibility-modes`, `pie-chart-types`, `xy-chart-data-item-types` |
 | `data` | `approval-rules`, `change-request-reasons`, `change-request-status-types`, `change-request-validation-levels` |
 | `meta` | `color-tokens` |
+
+`time-period-aggregation-methods` differs by domain: `templates` lists a widget's period totals, By metric (6) included; `model` lists a metric's, without it.
 
 `model lookups get time-period-types` and `templates lookups get data-intervals`
 return only the current tenant's enabled reporting periods, not every interval.
@@ -779,6 +781,7 @@ without it the audit exits `0` whatever it finds.
 # (else the finest period type in --periods), and a widget that fixes its interval always reads at its own.
 cap reporting widgets info-card <widget-template-id> --org-nodes <id> --data-interval month --periods "Jan 2025" [--json]
 cap reporting widgets pie-chart <widget-template-id> --org-nodes <id> --data-interval month --periods "FY 26" [--json]
+# A series on a rating prints each value as its entry, as the row's listValueDisplay says ("Jan 2026: Major (4)").
 cap reporting widgets xy-chart <widget-template-id> --org-nodes <id> --data-interval match-selected --periods "FY 26" [--json]
 # A bridge bar that follows the dashboard's comparison site reads --compare-with (a site id), as a dashboard's Compare with
 # sends it; omitted, it reads the bar's own site. Bars at the dashboard's site or fixed at a site ignore it.
@@ -1169,7 +1172,10 @@ xy-chart --json`), where each series carries the `dataItemIndex` of the row it
 came from. The notes include `LowContrast` for a series colour that is hard to
 read on white, `ExcessiveSeriesExpansion` over 40 series, and `XyNoValues` when no
 series has a value for the periods at the site. A chart that fixes its interval
-ignores `--data-interval`; one that follows reads at it.
+ignores `--data-interval`; one that follows reads at it. A scatter prints a table
+of points instead: Site (Point when the points are a metric attribute's values),
+Across, Up and Size, then Details when a point has more lines (see
+[Output Formats](output-formats.md)).
 
 #### Resolve a widget template's content
 
@@ -2258,7 +2264,10 @@ combine widget-level static metric-set selection with data-item-level selection
 on the same static chart/card.
 
 **Dynamic metric-set value selection** is limited to Info Card and Pie Chart.
-XY Chart has no dynamic metric discovery (use explicit static XY data items).
+XY Chart has no dynamic metric discovery (use explicit static XY data items). The
+one exception is a scatter by metric attribute: each row names one sample metric,
+and the chart finds the metric with the same `scatterRowAttributeTypeId` value for
+every value of `scatterPointAttributeTypeId`.
 Table widgets do support Dynamic metric selection through Metric Scope
 (discipline/framework filters and attribute filters), but
 Table ranking/filtering uses the separate `TableRows` owner scope over resolved
@@ -2329,6 +2338,12 @@ no value to rank or filter on: rank needs OrgNode on rows (`ValueSelectionNeedsS
 `upperValue`, `metricId`, or `metricStableKey`). `Metric` operand predicates are
 not supported in dynamic metric-set selection (`WidgetDynamicMetricSet`); use
 `Number` operands there.
+
+In the widget-templates Excel workbook's **Value Selection Config** cell, name each
+metric with `metricName` (its plain name), so the workbook works in any tenant.
+`metricId` and `metricStableKey` are refused there; JSON `save` is unchanged. A
+workbook from before this rule still uploads a ranked table: its `metricStableKey`
+gives way to the metric its `tableColumnKey` names.
 
 Example dynamic Pie Top 5 (with a Number-operand filter):
 
@@ -2457,6 +2472,7 @@ AI Summary templates use the same shared WidgetTemplate API and CLI command surf
 | Metric selection | Metrics are listed or filtered, never both. Static tables use explicit `dataItems[]` and ignore the metric filters, which `save` clears (a Static table with filters and no `dataItems[]` saves as Dynamic); picked narratives likewise ignore the narrative scope. Dynamic tables use discipline, framework, metric-attribute, discipline-attribute, and framework-attribute filters and clear explicit data items on save. Metric types come from the row types (`includedDataTypes`). |
 | Org-node scope | `orgNodeAttributeFilters`: Applied after Children/Descendants: keeps only the sites that carry one of the chosen values for every filtered attribute type (OR within a type). An entry with `"exclude": true` keeps the sites that carry none of its values instead. Each site is checked on its own values, plus those of the site it references in an org structure. On the physical structure a site does not inherit its parent's values; sites in an org structure carry the values they inherited when the structure was built. Parent sites are not added back. With no match the table returns its columns and no rows. The total row, when shown, ignores the filter: it is the dashboard site's own figure (on a progress table, the whole scope's). This is not the deferred `OrgNodeAttribute` grouping mode. Widget site rows and report site rows differ. A table widget starts from the one site the dashboard shows and lists its children or all its descendants (`orgNodeRowSelectionMode`); its `orgNodeAttributeFilters` then keep only the matching sites, as a flat list. A report template starts from the sites the viewer picks (several allowed); its site attribute filter keeps the matching sites plus their parent sites. Both check each site's own attribute values. |
 | Against target | `showAgainstTarget` adds Target, Variance and a bar per row against the row's `dataItems[].targetMetric`, else where its ranges turn good (bullet chart rules; one shared scale only for one unit within 10×, decided by the rows with something to draw, across the whole table). Needs one value per row and metric values; refused otherwise (`TableAgainstTargetNeedsOneValuePerRow`, `TableAgainstTargetNeedsValues`); a `targetMetric` without it is refused (`TableTargetMetricNeedsAgainstTarget`). `reporting widgets table` adds Target, Variance and Reading columns and a `Scale: shared, 0 – 4` or `Scale: own per row` line. |
+| Share of site | `dataItems[].showShare` adds a column after that metric's value with each row's share of the dashboard site's own figure (the figure the Total row shows), per period: `4.0%`, the Total row `100.0%`. Shares are rounded on their own, so a column may total 99.9% or 100.1%. Needs one row per site, metrics in columns and metric values (`TableShareNeedsTotalRowShape`), and a metric that adds up across sites: Sum over sites, or a calculation worked out after aggregation that is a plain sum of such parts, with no Min or Max period total (`TableShareMetricDoesNotAddUp`; a table saved before its metric changed keeps saving with a warning, and its share shows blank). A blank row or site figure, or a site figure of zero, shows the missing-value placeholder. Left out of an update, it keeps the stored value. Excel column `Table Show Share Of Site` (Yes or No; blank is No). |
 | Status column | `statusColumn` (`0` None, `1` Dot, `2` RangeIcon) adds a mark per data row before its name, from the range the row's value lands in, read by range colour alone; `statusColumnSource` picks the value: `period-offset:0` (the latest period, also when null) to `period-offset:-5`, or `period-summary:3:0` / `period-summary:4:0` while the quarter or year column is on; a column the view doesn't show reads the latest period. Needs one value per row and metric values (`TableStatusColumnNeedsOneValuePerRow`, `TableStatusColumnNeedsValues`); refused on a matrix (`TableMatrixSettingNotAllowed`); a bad source is `TableStatusColumnSourceInvalid`; an id other than 0–2 is `UnknownTableStatusColumn`. An update that leaves out `statusColumn` keeps both stored values; one that sends `statusColumn` without `statusColumnSource` reads the latest period. |
 | Range style | `styleConfiguration.rangeStyle`: `Fill` (the default; null reads as Fill), `Text` (no fill; the value takes its range's reading colour, green, amber or red, and a range with no reading its strong colour; a colour too pale to read keeps the normal text colour) or `FillAndText` (a pale fill with the reading colour on it; a strong or hand-picked fill keeps its own text colour). Off with conditional formatting. |
 | Quarter and year columns | `showQuarterColumn` and `showYearColumn` add, after the periods, the value stored for each quarter and financial year that holds them. A list of metric values with periods on columns; refused with `showAgainstTarget` (`TableSummaryColumnsExcludeAgainstTarget`), without metric values (`TableSummaryColumnsNeedValues`), on a matrix, a progress table, or periods as rows. A table at that interval or a longer one leaves the column out with the warning `TABLE_SUMMARY_COLUMNS_OMITTED`. Excel columns `Table Show Quarter Column` and `Table Show Year Column`. |
