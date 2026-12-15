@@ -143,7 +143,8 @@ Two settings shape how a reading looks:
   bad colour; on a solid range fill the icon keeps the value's colour),
   `weight` `"Solid"` (default) or `"Outline"`, and `size` `"Small"`,
   `"Regular"` (default) or `"Large"`. Tables take the same `rangeIcon`.
-  Downloads and MCP renders draw no range icons.
+  Table downloads (Word, PDF, PowerPoint) draw the icons in this style;
+  info card downloads and MCP renders draw no value icons.
 
 ```json
 "styleConfiguration": {

@@ -426,7 +426,7 @@ cap templates report-templates get <id> --json
 - `showOnlyOffTarget` / `allowOffTargetToggle` - List-table-only, both default false: show only rows with a value in a Watch or Bad range, and let the dashboard's Off target only switch change it
 - `showChangeRequests` / `allowChangeRequestsToggle` - Table-only, both default false: mark value cells with a pending change request, and let the dashboard's Change Requests switch hide those marks (the switch never shows marks a widget hides)
 - `metricDisciplineFilters`, `metricFrameworkFilters`, and metric/discipline/framework attribute filters - Table dynamic Metric Scope controls (a table ignores `metricTypeFilters`; `includedDataTypes` decides its metric types)
-- `showMetricValue`, `metricPropertyColumns`, `metricAttributeTypeIds` - Table current custom-column controls. `metricPropertyColumns` is a `MetricProperty` EnumDTO list (not `metricColumns`, which means metrics rendered as columns)
+- `showMetricValue`, `metricPropertyColumns`, `metricAttributeTypeIds` - Table current custom-column controls. `metricPropertyColumns` is a `MetricProperty` EnumDTO list (`0` Unit of Measure … `8` Unit Symbol; not `metricColumns`, which means metrics rendered as columns)
 - `includedDataTypes` - Row types: the switches for inputs, calculations and narratives on tables, capture and report templates; a type that is off shows none
 - `narratives` and narrative scope filters - Table narrative rows: picked narratives show exactly those; with none picked, the narrative filters decide
 - `styleConfiguration` - Table semantic-HTML style contract for slots, row/column overrides, conditional formatting, and categorical color tags; `rangeStyle` (`Fill`, `Text`, `FillAndText`) sets how a value shows its range

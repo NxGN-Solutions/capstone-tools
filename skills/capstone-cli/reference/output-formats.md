@@ -811,8 +811,11 @@ calculation input and total rows) and a scale line after the table:
 Against target, FY 26. Scale: shared, 0 – 4
 ```
 
-`Scale: own per row` when the rows do not share one unit within 10×. `--json` carries the same in `againstTarget`
-(`rows[]` with the target, variance and reading text, `shareScale`, `scaleMin`, `scaleMax`).
+`Scale: own per row` when the rows do not share one unit within 10×. Only the columns the template shows print:
+`Target`, `Variance`, and `Reading` for the bar; while the bar maximum is off the line reads just
+`Against target, FY 26.` `--json` carries the same in `againstTarget` (`rows[]` with the target, variance and reading
+text, `shareScale`, `scaleMin`, `scaleMax`, and `showTarget`, `showVariance`, `showBar`, `showBarMaximum`, the last
+false whenever the bar is off). Scale numbers print whole numbers as they are and other numbers with up to four decimals and thousands separators (`0.125`, `1,500.5`).
 
 A table with a share of the site adds `<period> / % of <site>` after each switched-on metric's value column, with each
 row's share of the dashboard site's own figure (`1.0%`, `<0.1%`, `-` when blank) and `100.0%` on the Total row.

@@ -37,7 +37,9 @@ The output shows AI on/off, key source, provider, model (`default` follows the p
 cap system tenants ai-config set --tenant-id <tenant-id> --ai off
 ```
 
-`set` changes only the options you pass and keeps the rest. It saves the tenant, as the tenant page does: everything other than its AI settings goes back as it was, and an AI-only change doesn't recalculate the tenant's data.
+`set` changes only the options you pass and keeps the rest. It saves the tenant, as the tenant page does: everything other than its AI settings goes back as it was, and an AI-only change doesn't recalculate the tenant's data. Because the members go back too, a
+member whose email domain is not in the tenant's domain list refuses the save, naming the person under `users`; add
+the domain or untick them on the tenant page first. The AI settings are stored before that check.
 
 ### Step 3: Use the client's key
 

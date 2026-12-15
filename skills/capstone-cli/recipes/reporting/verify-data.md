@@ -144,8 +144,10 @@ values set before they can appear.
 #### Table: against target
 
 A table with against target on adds `Target`, `Variance` and `Reading` columns and a line after the table:
-`Against target, FY 26. Scale: shared, 0 – 4` (or `Scale: own per row`). Check each data row's Reading (Good, Watch or
-Bad) against the metric's ranges or target metric; group and total rows leave the three columns blank.
+`Against target, FY 26. Scale: shared, 0 – 4` (or `Scale: own per row`). Only the parts the template shows print:
+`Target` with `showTargetColumn`, `Variance` with `showVarianceColumn` and `Reading` with `showTargetBar`; the line
+drops its `Scale:` part while `showTargetBarMaximum` (or the bar) is off. Check each data row's Reading (Good, Watch or
+Bad) against the metric's ranges or target metric; group and total rows leave these columns blank.
 
 #### Table: share of site
 

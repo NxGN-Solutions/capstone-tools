@@ -111,6 +111,9 @@ Tenant saved: <tenant-id>
 
 - **Members are replaced** by the users with `"isSelected": true` in the file. Tick (`true`) or untick (`false`) people
   in the list `get` printed; don't write a new list. Saving the tenant you are signed in to keeps you as long as you stay in that list.
+  A ticked member whose email domain is not in `domainAllowlist` (when that list is not empty) is refused, naming the
+  person under `users`, for example `- users: Jane Doe (jane@example.com): Email domain is not allowed for this
+  organization.` (exit code 2). Add the domain to `domainAllowlist` or untick them, then save again.
 - **Removing a reporting period** from `timePeriodTypes` deletes the input values captured in it, permanently.
 - Calculations restart only when the calendar changes (first month, first day, years or reporting periods).
 - AI settings are left as they are; change them with [Configure a Tenant's AI](./configure-ai.md).
