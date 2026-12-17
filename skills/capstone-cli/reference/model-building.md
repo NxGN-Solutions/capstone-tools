@@ -1026,8 +1026,9 @@ with HTTP 409 while an org node uses it). `get --json` prints `values` in this s
 }
 ```
 
-- `path` is required: the parent's path, `->`, then `name`. `parent` is left out only for a top-level org node; a
-  `save` without it moves the org node to the top level.
+- `path` may be left out: the server builds it from `parent` and `name` (the parent's path, `->`, then `name`). A
+  `create` that sends the path of an org node that already exists updates that org node instead of adding one.
+  `parent` is left out only for a top-level org node; a `save` without it moves the org node to the top level.
 - `save` sets every field sent and clears `icon`, `backgroundColor` and `image` when they are missing. `get --json`
   prints every field `save` takes, so edit its output and save it back rather than building the body by hand.
 - `attributeValues` entries are keyed by `attributeTypeId`; attribute types left out keep their values, and

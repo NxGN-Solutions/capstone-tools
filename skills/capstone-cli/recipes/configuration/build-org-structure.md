@@ -82,7 +82,6 @@ A value still used by an org node can't be dropped: the save is refused with HTT
 cat <<'EOF' | cap masterdata org-nodes create --json
 {
   "name": "Northern Region",
-  "path": "Mining Group->Northern Region",
   "parent": { "id": "<mining-group-id>" },
   "attributeValues": [
     { "attributeTypeId": "<country-type-id>", "selectedValues": [ { "id": "<south-africa-value-id>" } ] }
@@ -91,7 +90,8 @@ cat <<'EOF' | cap masterdata org-nodes create --json
 EOF
 ```
 
-- **`path` is required:** the parent's path, `->`, then the new name. Leaving it out fails with an HTTP 500.
+- Leave out `path`: the server builds it from the parent and the name (`Mining Group->Northern Region`). A `path`
+  that already exists would update that org node instead of adding one.
 - Leave out `parent` only for a top-level org node.
 - Leave out `attributeValues` when there is nothing to tag.
 - The answer gives the new `id`; use it as the `parent` of the org nodes below.
@@ -235,7 +235,7 @@ cap masterdata org-nodes list --json | jq '.data[] | {id, path}'
 → `Mining Group` (`<group-id>`), `Mining Group->Operation 3` (`<op3-id>`). Creating the region:
 ```bash
 cat <<'EOF' | cap masterdata org-nodes create --json
-{ "name": "Northern Region", "path": "Mining Group->Northern Region", "parent": { "id": "<group-id>" } }
+{ "name": "Northern Region", "parent": { "id": "<group-id>" } }
 EOF
 ```
 → `"success": true`, ID `<north-id>`. Operation 3 holds captured data, so its totals will move to Northern Region.

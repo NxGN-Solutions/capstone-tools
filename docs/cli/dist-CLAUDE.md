@@ -34,9 +34,22 @@ For the full cross-platform syntax reference, see `docs/reference/platform-guide
 
 ## First-Run Setup
 
-On first use, **ask the user which Capstone server they want to connect to**. They will provide the URL (e.g., `https://capstone.example.com` or `https://localhost:7184`).
+If macOS or Windows refuses to run `cap` (for example "cannot be opened"), the downloaded zip was marked as coming
+from the internet: run `xattr -dr com.apple.quarantine .` in this folder on macOS, or `Unblock-File` on the zip in
+PowerShell and extract it again.
 
-**1. Configure the API URL (user provides the URL):**
+**1. Configure the API URL.**
+
+If this folder has a `config/` folder, it was built for one Capstone environment: run its helper and don't ask the user
+for a URL.
+
+```
+./config/configure-cli.sh        # bash / zsh
+.\config\configure-cli.ps1       # PowerShell
+```
+
+Otherwise **ask the user which Capstone server they want to connect to**. They will provide the URL (e.g.,
+`https://capstone.example.com` or `https://localhost:7184`).
 
 ```
 cap config set api-url <URL-FROM-USER>

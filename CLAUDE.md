@@ -24,9 +24,9 @@ For best results, provide Claude with:
 
 ## CLI Bootstrap
 
-1. Download the right `capstone-cli-{rid}.zip` from the target environment release when available, such as `demo-v<version>` or `prod-v<version>`.
-2. Extract it to a stable folder.
-3. Configure the API URL with the included helper:
+1. Download the right `capstone-cli-{rid}.zip` from the release of the environment the user was given, such as `demo-v<version>` or `prod-v<version>`. Ask which one if they haven't said.
+2. Extract it to a stable folder. If macOS or Windows blocks `cap`, unblock it as `AGENTS.md` shows under "Unblock The Binary".
+3. Configure the API URL with the included helper (no need to ask the user for the URL):
 
 ```bash
 ./config/configure-cli.sh
@@ -63,7 +63,7 @@ Windows users run `.\cap.exe` instead of `./cap`.
 ## MCP Bootstrap
 
 1. Download the right `capstone-mcp-{rid}.zip` from the target environment release when available.
-2. Extract it to a stable folder.
+2. Extract it to a stable folder, and unblock `capstone-mcp` if macOS or Windows blocks it (see `AGENTS.md`, "Unblock The Binary").
 3. Start from `config/claude-desktop.capstone-mcp.json` and replace only the binary path. If the package does not contain `config/`, add the binary path and `CAPSTONE_API_URL` manually.
 4. Restart Claude Desktop.
 5. Ask Claude to log in to Capstone.
@@ -107,4 +107,4 @@ See `docs/mcp/setup.md` for complete configuration examples.
 
 Current release: `see environment manifests` (`environment-specific`)
 
-Last updated: `2026-12-15T12:40:29Z`
+Last updated: `2026-12-17T10:16:59Z`

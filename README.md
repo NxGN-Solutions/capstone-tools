@@ -83,6 +83,10 @@ Windows PowerShell:
 .\config\configure-cli.ps1
 ```
 
+The binaries are not signed by Apple or Microsoft, so a zip downloaded in a browser may be blocked. Check the
+`.sha256` checksum, then unblock it: on macOS run `xattr -dr com.apple.quarantine <extracted-folder>`; on Windows run
+`Unblock-File <zip>` in PowerShell before extracting. See [AGENTS.md](AGENTS.md#unblock-the-binary).
+
 See [CLI documentation](docs/cli/) and [CLI agent instructions](skills/capstone-cli/SKILL.md).
 
 For machine-readable workflows, prefer `--json`. Set
@@ -212,4 +216,4 @@ These downloads and documents are distributed under the [Capstone Tools Distribu
 
 For help, use your Capstone implementation, support, or account contact. Security reporting guidance is in [SECURITY.md](SECURITY.md), and support request guidance is in [SUPPORT.md](SUPPORT.md).
 
-Last updated: `2026-12-15T12:40:29Z`
+Last updated: `2026-12-17T10:16:59Z`

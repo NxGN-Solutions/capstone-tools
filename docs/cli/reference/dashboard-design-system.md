@@ -557,7 +557,7 @@ identity.
 | Variant | Delta | Rules |
 |---------|-------|-------|
 | `Trend-Line` | `xyChartWidgetTemplateDataItemType: Line` | `timePeriodAggregationMethod: None` at template **and** data-item level (any other value collapses the trend to one point). Actual = brand accent; plan/budget comparator = near-black dashed; forecast = amber dotted |
-| `Breakdown-Column` | (reference above) | `dataLabel Always` only when ≤ ~8 categories; otherwise labels off, tooltip carries values. A bar's value picks its own ink (contrasting with the bar inside it, with the plot past its end), so leave `dataLabel.foregroundColor` unset; it colours stacked segments, lines and labels with their own `backgroundColor` |
+| `Breakdown-Column` | (reference above) | `dataLabel Always` only when ≤ ~8 categories; otherwise labels off, tooltip carries values. A bar's or stacked segment's value picks its own ink (contrasting with the bar or segment inside it, with the plot past its end; a stacked value with no room past its stack sits in a chip outlined in its series colour), so leave `dataLabel.foregroundColor` unset; it colours lines, areas and labels with their own `backgroundColor` |
 | `Ranking-Bar` | `Column` type + `invertAxes: true` (horizontal) | For ranked comparisons with long labels; top-N via `partitioningRankMode` + limit |
 
 Keep the sample's `axes` array verbatim and reference its axis id from every

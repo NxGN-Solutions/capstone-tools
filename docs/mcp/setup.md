@@ -63,6 +63,8 @@ Replace `https://your-capstone-instance.example.com/api` with your actual Capsto
 
 Restart Claude Desktop after saving.
 
+Each Capstone tool has a readable title and says whether it only reads or changes data. Clients such as Claude Desktop can show the title and ask you before running a tool that changes data; see [Reading and changing data](reference/tools.md#reading-and-changing-data).
+
 ---
 
 ## 3. Authenticate
@@ -110,7 +112,7 @@ The `CAPSTONE_API_URL` is missing from your Claude Desktop config. Add it to the
 - Ensure your Capstone account has API access enabled
 - Check that the API URL is correct (no trailing slash needed — the server trims it)
 - Ask Claude "Log in to Capstone" (`auth_login`). Identity presents Microsoft or Google SSO as configured for the user.
-- If the browser does not open, copy the authorize URL from the MCP server stderr.
+- If the browser does not open, copy the authorize URL from Claude Desktop's log for the Capstone server (the MCP server sends it as a log message and writes it to stderr).
 
 ### "Not authenticated" errors on tool calls
 
@@ -129,7 +131,7 @@ If your account has access to multiple tenants, ask Claude:
 > "List my available tenants"
 > "Switch to [tenant name]"
 
-Claude uses the `auth_tenants_list` and `auth_switchTenant` tools to change your active tenant.
+Claude uses the `auth_tenants_list` and `auth_switchTenant` tools to change your active tenant. The new tenant also becomes your default tenant when you next open the web app.
 
 ---
 

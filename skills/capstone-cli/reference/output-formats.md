@@ -376,6 +376,19 @@ A report template with Quarter column or Year column on adds, after the picked p
 figure for that quarter or financial year: its Period reads `Q3 FY 27` or `FY 27`. It is the figure the report shows at
 that interval, for the whole quarter or year even when only part of it was picked.
 
+A report template with columns for each row prints them after the values as a second table: one line per metric row
+(the cells read one period, so they don't repeat per period), Org Node, Metric, then each column by its header, the
+columns before the values first. A row with nothing in a column prints it empty. The values header is in `--json`
+output only (`valuesHeader`); the table keeps the period's name.
+
+```text
+Columns for each row read 16 Dec 2026.
+Org Node | Metric    | Target | Note
+---------+-----------+--------+----------------
+Mine A   | Ore mined | 1,200  | Crusher down 2h
+Mine A   | Grade     |        |
+```
+
 With no data rows it prints `No data found for the specified template and filters.` and exits `0`.
 
 JSON mode returns the full nested response, not the flattened table:
@@ -383,7 +396,7 @@ JSON mode returns the full nested response, not the flattened table:
 | Field | Description |
 |-------|-------------|
 | `tenant` | Tenant display name |
-| `data` | The report grid: `timePeriodColumns` (each with `name`, `startDate` and `timePeriodType`, the interval's number: 2 month, 3 quarter, 4 year), `summaryColumnIndexes` (the positions in `timePeriodColumns` of the template's quarter and year columns; an empty list when it has none), `metricColumns`, `columnGroups`, `metadataColumns`, `rows` (each with `timePeriodColumns[]` cells holding `metricValue` or `metricColumns[]`, in the same order as `timePeriodColumns`), `totalCount`, `bands`, `orgNodes` and, on a completion template, the progress fields |
+| `data` | The report grid: `timePeriodColumns` (each with `name`, `startDate` and `timePeriodType`, the interval's number: 2 month, 3 quarter, 4 year), `summaryColumnIndexes` (the positions in `timePeriodColumns` of the template's quarter and year columns; an empty list when it has none), `metricColumns`, `columnGroups`, `metadataColumns`, `rows` (each with `timePeriodColumns[]` cells holding `metricValue` or `metricColumns[]`, in the same order as `timePeriodColumns`), `totalCount`, `bands`, `orgNodes`, `rowColumns` and `valuesHeader` when the report has columns for each row (the shape `reporting widgets table --json` uses for a table's), and, on a completion template, the progress fields |
 | `pagination` | `offset`, `limit` (the `--skip` and `--take` used) and `total` (`data.totalCount`) |
 | `filters` | The flag values the command was run with |
 | `warnings` | Fixed reminders, such as using `cap data time-periods list` for `--periods` values |
@@ -832,6 +845,30 @@ Status reads Sep 2026.
 
 `--json` carries it in `status`: `periodName`, `shape` (`Dot` or `RangeIcon`) and `rows[]` with `rowId`,
 `label` (the range's name, else its limits), `reading` (`NoVerdict`, `Good`, `Watch`, `Bad`), `colour` and `icon`. A row with no mark is left out.
+
+A table with columns for each row prints each column under its header where the template places it: before-values
+columns after the metadata columns, after-values columns last (after Against target). A metric cell prints the
+server's formatted text; a narrative cell prints its text on one line, cut to 80 characters (`--json` keeps the line
+breaks); a cell the row didn't pick, and every cell on group and total rows, is blank. A values header replaces the
+period's name over the value column. A line after the table names the period the columns read:
+
+```text
+Row        | Daily Target | Daily Production | Target | Variance           | Daily Comments            | Actual MTD
+-----------+--------------+------------------+--------+--------------------+---------------------------+-----------
+Bulk waste | 31,510       | 28818.00         | 31,510 | 2,692 below 31,510 | * Lightning alert * Rain  | 363,849
+
+Columns for each row read 13 Nov 2026.
+```
+
+A column shown as Bar or Value and bar prints its figure too: the command line draws no bars. When every row's bar
+shares one scale the header names it, for example `% of target · 0 – 150`.
+
+`--json` carries them in `rowColumns`: `periodName`, `columns[]` (`key`, `header`, `kind`, `place`, `showAs`,
+`shareScale` (true when every row's bar shares one scale) and then `scaleMin` and `scaleMax`; before-values columns
+first) and `rows[]` with `rowId` and `cells[]`
+(`key`, `metricId`, `value`, `text`, `bands`, `bandBounds`, `bandIntervals`, `narrativeText`, and in a bar column a cell
+with a value also `scale` (`min`, `max`), `spans` (the metric's ranges along the bar) and `targets` (where the ranges
+turn good)), plus `valuesHeader` when the table sets one and shows one period.
 
 `widgets table` takes plural `--org-nodes`; `--data-interval` is optional (a table that fixes its interval reads at its
 own; a following table's interval is only the default). `widgets get-data` uses singular `--org-node`; its

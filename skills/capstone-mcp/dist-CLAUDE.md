@@ -4,6 +4,10 @@ The Capstone MCP server (`capstone-mcp`) connects Claude Desktop to your Capston
 
 ## First-Run Setup
 
+If macOS or Windows refuses to run `capstone-mcp`, or Claude Desktop shows the server as failed with no reason, the
+downloaded zip was marked as coming from the internet: run `xattr -dr com.apple.quarantine .` in this folder on macOS,
+or `Unblock-File` on the zip in PowerShell and extract it again.
+
 ### 1. Configure Claude Desktop
 
 Open the Claude Desktop MCP configuration file:

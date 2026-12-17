@@ -16,12 +16,35 @@ to that repository when they need current guidance.
 ## First Steps
 
 1. Identify the user's operating system and shell.
-2. Download the matching zip from the latest environment-specific release when one exists (`demo-v<version>` or `prod-v<version>`), otherwise use the latest generic release.
-3. Verify the `.sha256` checksum when possible.
-4. Extract the package to a stable local path.
-5. Use the included `config/` helpers when present; they already contain the correct environment API URL.
-6. If no `config/` folder is present, ask the user for the Capstone API URL.
-7. Authenticate through the user's browser or configured MCP login flow.
+2. Find out which environment the user was given (for example demo or prod). If they don't know, ask; don't pick one because its release is marked Latest. `environments/<slug>/README.md` names each environment's API URL.
+3. Download the matching zip from that environment's latest release (`demo-v<version>` or `prod-v<version>`), otherwise use the latest generic release.
+4. Verify the `.sha256` checksum when possible.
+5. Extract the package to a stable local path.
+6. If macOS or Windows blocks the binary, unblock it as shown in [Unblock The Binary](#unblock-the-binary).
+7. Use the included `config/` helpers when present; they already contain the correct environment API URL, so don't ask the user for it.
+8. If no `config/` folder is present, ask the user for the Capstone API URL.
+9. Authenticate through the user's browser or configured MCP login flow.
+
+## Unblock The Binary
+
+The binaries are not signed by Apple or Microsoft. A zip downloaded in a web browser is marked as coming from the
+internet, and the operating system may refuse to run `cap` or `capstone-mcp` from it. On macOS the message says the
+file "cannot be opened" or that Apple cannot check it; Claude Desktop then fails to start the MCP server without
+saying why. A zip fetched with `curl` or `gh` is not marked.
+
+macOS, on the extracted folder:
+
+```bash
+xattr -dr com.apple.quarantine <extracted-folder>
+```
+
+Windows PowerShell, on the zip before extracting it:
+
+```powershell
+Unblock-File .\capstone-cli-win-x64.zip
+```
+
+Only unblock a file whose `.sha256` checksum matches.
 
 ## CLI Usage Rules
 

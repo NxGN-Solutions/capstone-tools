@@ -198,7 +198,7 @@ MCP Apps render interactive visualizations directly in the conversation. Use the
 | `apps_widget_table` | Table widget | "Show the metric table" |
 | `apps_widget_gauge` | One KPI at one site on a dial of its ranges | "Where is our water intensity against target?" |
 | `apps_widget_textBlock` | Dashboard text with resolved metric and narrative tokens | "Show the commentary block" |
-| `apps_widget_aiSummary` | AI-generated summary card; an empty card says why (no widgets, no figures, nothing matched the figures, or none of the kinds it shows) | "Summarize the dashboard insights" |
+| `apps_widget_aiSummary` | AI-generated summary card; an empty card says why (no widgets, no figures, nothing matched the figures, none of the kinds it shows, or too many figures for one request) | "Summarize the dashboard insights" |
 
 **When to use Apps vs raw data:**
 - Use `apps_widget_*` when the user wants a **visual** answer
@@ -273,6 +273,7 @@ When analyzing retrieved data, use these techniques based on the user's question
 | Tenant selection required | Multiple tenants, none selected | Call `auth_tenants_list` then `auth_switchTenant` |
 | Not found | Invalid ID | Verify with list tools |
 | Validation error | Invalid parameters | Check parameter types and required fields |
+| Too many requests (the answer contains `Too many requests. Try again in a minute.`, usually after a `Failed to …:` prefix) | The request limit for your user or API key is used up for this minute | Wait a minute, then retry; don't retry in a loop |
 | Server error | API issue | Suggest retry; check if API is running |
 
 **Validation errors return details:**
