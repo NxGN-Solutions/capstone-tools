@@ -1,25 +1,25 @@
 {
-  "version": "0.4.133",
-  "latestVersion": "0.4.133",
+  "version": "0.4.134",
+  "latestVersion": "0.4.134",
   "channel": "stable",
-  "createdUtc": "2026-12-17T10:17:44Z",
+  "createdUtc": "2026-12-18T08:06:50Z",
   "tools": {
     "cli": {
       "artifacts": [
         {
           "rid": "linux-x64",
           "fileName": "capstone-cli-linux-x64.zip",
-          "sha256": "ee003cf6c172229c0a05a5e7d2f125174e141afffcf6805beb78b014c9c09d26"
+          "sha256": "e51615de61ee24f47acc8ebfb81633147bdde4c5f8167abd25d3d8711f7cf7fc"
         },
         {
           "rid": "osx-arm64",
           "fileName": "capstone-cli-osx-arm64.zip",
-          "sha256": "62511a2e436aaab8a1d5c9381f93f091f86d482db01f2b76b98cb5f4cc9ca747"
+          "sha256": "02e5a3012241c610ab58d2fed688881a658b163c2071d332e7b0171e36b6a618"
         },
         {
           "rid": "win-x64",
           "fileName": "capstone-cli-win-x64.zip",
-          "sha256": "0bd2660b1c63816c5bf0172bc5233ded8cab66329dc44fcecdeb2ad55bbad35b"
+          "sha256": "ef371337edcffcfd7fa3c5f69fa3b9463c96f65c78ea879d91fc05e38446ab26"
         }
       ]
     },
@@ -28,17 +28,17 @@
         {
           "rid": "linux-x64",
           "fileName": "capstone-mcp-linux-x64.zip",
-          "sha256": "2d2001206b485a18122005074e7adec3b30c662bdb1c5aae4fdaea4ddcd99ddb"
+          "sha256": "43c8a6c3f0d3eb6b81453af5791cfc9a4aff35c444b76224facf20b1274648e9"
         },
         {
           "rid": "osx-arm64",
           "fileName": "capstone-mcp-osx-arm64.zip",
-          "sha256": "feb0e0c00f2de1a3b4c7ad258833717723fad24fede4cbb02d16e07d30e6845d"
+          "sha256": "9274b7c2a1206d2a7e8f0e4eee7fa175d5193ecb982e8a8c130d530736f2e652"
         },
         {
           "rid": "win-x64",
           "fileName": "capstone-mcp-win-x64.zip",
-          "sha256": "3bdbe2345bbe56b63213dba3453d29ee5e06007249651f3c544ffadfb208f1b4"
+          "sha256": "7da304014d78077e0ff9b6455c02481cf62c7977385467db0a600534b691ea87"
         }
       ]
     }
@@ -48,40 +48,40 @@
       "tool": "cli",
       "rid": "linux-x64",
       "fileName": "capstone-cli-linux-x64.zip",
-      "sha256": "ee003cf6c172229c0a05a5e7d2f125174e141afffcf6805beb78b014c9c09d26"
+      "sha256": "e51615de61ee24f47acc8ebfb81633147bdde4c5f8167abd25d3d8711f7cf7fc"
     },
     {
       "tool": "cli",
       "rid": "osx-arm64",
       "fileName": "capstone-cli-osx-arm64.zip",
-      "sha256": "62511a2e436aaab8a1d5c9381f93f091f86d482db01f2b76b98cb5f4cc9ca747"
+      "sha256": "02e5a3012241c610ab58d2fed688881a658b163c2071d332e7b0171e36b6a618"
     },
     {
       "tool": "cli",
       "rid": "win-x64",
       "fileName": "capstone-cli-win-x64.zip",
-      "sha256": "0bd2660b1c63816c5bf0172bc5233ded8cab66329dc44fcecdeb2ad55bbad35b"
+      "sha256": "ef371337edcffcfd7fa3c5f69fa3b9463c96f65c78ea879d91fc05e38446ab26"
     },
     {
       "tool": "mcp",
       "rid": "linux-x64",
       "fileName": "capstone-mcp-linux-x64.zip",
-      "sha256": "2d2001206b485a18122005074e7adec3b30c662bdb1c5aae4fdaea4ddcd99ddb"
+      "sha256": "43c8a6c3f0d3eb6b81453af5791cfc9a4aff35c444b76224facf20b1274648e9"
     },
     {
       "tool": "mcp",
       "rid": "osx-arm64",
       "fileName": "capstone-mcp-osx-arm64.zip",
-      "sha256": "feb0e0c00f2de1a3b4c7ad258833717723fad24fede4cbb02d16e07d30e6845d"
+      "sha256": "9274b7c2a1206d2a7e8f0e4eee7fa175d5193ecb982e8a8c130d530736f2e652"
     },
     {
       "tool": "mcp",
       "rid": "win-x64",
       "fileName": "capstone-mcp-win-x64.zip",
-      "sha256": "3bdbe2345bbe56b63213dba3453d29ee5e06007249651f3c544ffadfb208f1b4"
+      "sha256": "7da304014d78077e0ff9b6455c02481cf62c7977385467db0a600534b691ea87"
     }
   ],
-  "releaseUrl": "https://github.com/NxGN-Solutions/capstone-tools/releases/tag/prod-v0.4.133",
+  "releaseUrl": "https://github.com/NxGN-Solutions/capstone-tools/releases/tag/prod-v0.4.134",
   "manifestUrl": "https://raw.githubusercontent.com/NxGN-Solutions/capstone-tools/main/environments/prod/manifest.json",
   "environment": {
     "name": "Production",

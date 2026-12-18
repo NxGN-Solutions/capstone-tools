@@ -4053,7 +4053,7 @@ cap data integration log --failed --json             # tenant, data, pagination
 ```
 
 - `status` watches every SQL Server, PostgreSQL, Xero and Sage Payroll data source with at least one input or narrative
-  feed (a source with both is listed once per kind), and every data export with a valid schedule.
+  feed (a source with both is listed once per kind), and every data export whose schedule still runs.
 - Each source's `state` is `Ok`, `Failed`, `Overdue` or `NotRunYet`. A data source is overdue when any of its feeds is:
   a feed on the import interval after twice the interval without a read, a scheduled feed (its own schedule or its
   source's) one hour after a time it missed; a scheduled export one hour after its scheduled time passed without a
