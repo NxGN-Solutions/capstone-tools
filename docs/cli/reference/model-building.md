@@ -282,6 +282,46 @@ A new calculation that adds up its results usually takes Sum and Sum. Check a ca
 
 Wrong numbers almost always come from interval, phase, aggregation or formula design, not from the engine. Work through the evaluation order above before suspecting a defect.
 
+Each rule below is how the product works today. Design a model, dashboard or change so it holds; where a request
+seems to need one broken, look for the configuration that already does it.
+
+### A calculation reads its own org node
+
+A calculation runs at each org node on that org node's own values. A formula can't name another org node, so it can't
+divide one site's figure by another's or by its parent's. The one flow between org nodes is the org structure
+aggregation (Roll Up, Roll Down and the others), which happens before After Aggregations formulas run.
+
+- For a site's share of the dashboard site, switch on the table widget's share of site on that metric
+  (`dataItems[].showShare`). The widget works it out, so downloads and the CLI show it too.
+- For a value against a target at the same site, use a calculation (see [Targets](#targets)).
+
+### Calculations are period-agnostic
+
+Write every calculation so it gives the right answer at whatever interval it is read: sums of inputs, ratios of sums
+(`DIV([A], [B], null)`), comparisons against the same period last year. Never build a "daily" calculation, and never a
+model whose logic depends on day-level rows. Make a calculation period-specific only when no agnostic form exists: say
+why in its description and put the interval in its name (see [Engine Evaluation Order](#engine-evaluation-order)).
+
+- Per-row arithmetic that cannot survive aggregation (a rate checked against a daily floor, a status multiplied
+  by a rate) belongs in the **load pipeline**. Load its result as an input at the interval the workspace reports on, not
+  as a Before Aggregations calculation over daily rows.
+- Pick the workspace's intervals from the reporting need, not the source data's grain. The engine calculates every
+  period of every workspace year, so a Day interval multiplies calculation cost by about 30 against Month, whether or
+  not daily data is loaded. Org node templates multiply it again: each template adds its own tree of org nodes, and the engine calculates
+  every metric there too.
+
+### Referring to entities: names and tree paths, not IDs
+
+Refer to disciplines, org nodes, units, data sources and metrics by **name** and, for tree entities, by **tree path**
+(`Finance->Cost Assumptions`, `Region North->Mine A`). IDs belong to one workspace: they change whenever a model is
+rebuilt or loaded into another workspace, while names and paths are stable. Never record a workspace's IDs in docs or
+recipes; resolve an ID at run time from the name or path when a command needs one. Files moved between workspaces are
+matched by those names and paths, and `cap security users save` refuses a file taken from another workspace.
+
+- **Metric names** are unique across a workspace's inputs and calculations: save refuses a name another input or
+  calculation already has (`NameNotUnique`).
+- **Org node and discipline names** need only be unique under their parent, so use the tree path.
+
 ### Org nodes are reporting units, not measurement points
 
 The engine evaluates and aggregates every metric at every org node for every enabled period. Exclusions don't change that.
@@ -295,14 +335,16 @@ To make dashboards work at any org node, name the measurement metrics consistent
 ### Disciplines decide who sees what
 
 Every input, calculation and narrative belongs to one discipline, and every data grant is given on a site and a
-discipline together. A grant on a discipline covers every discipline below it, including ones added or moved there
-later. Design the tree around access as well as reporting:
+discipline together. A grant covers its own discipline only, but ticking a discipline in the grants screen gives every
+discipline below it, and a discipline added or moved under it later takes its grants. Roles decide which actions a
+person may take on the data their grants open. Design the tree around access as well as reporting:
 
 - Put disciplines that different teams own under different parents, so each team's grant is one node.
 - Keep the depth to three or four levels. Assign each metric to the most specific discipline that fits; any level is
   allowed.
-- Narrative text is the exception: viewing or editing a narrative needs a grant on its exact site and discipline.
-- Moving a discipline moves access with it. Deleting one removes every grant on it, and is refused while any input,
+- Figures and narrative text follow the same rule: each needs a grant on its exact site and discipline.
+- A discipline moved under another gets the access given on its new parent, and access already given on it stays.
+  Deleting one removes every grant on it, and is refused while any input,
   calculation, narrative, template or notification rule still uses it.
 - Notification rules are scoped by one org node and one discipline, but not as grants are: a scheduled reminder
   checks only its own site and discipline, not the ones below them. Make one rule per audience and cadence (for
@@ -313,7 +355,22 @@ later. Design the tree around access as well as reporting:
 ### Intervals
 
 - An input's data interval is its capture cadence. **Changing an input's data interval deletes all of its captured values**, for every period and including locked values. Run `cap model inputs impact <id>` first to see how many values and which calculations are affected (`cap model inputs lint --file` warns with the same counts), and export the values (`cap data input-values download-excel`) to reload them after the change. The save then reports what it deleted: `save` and `create` print "Data interval Month → Quarter deleted … values" (`--json`: a `notice` field), and an Excel upload lists the same line in its result. Never toggle an interval to inspect data.
+- Changing a narrative's capture interval likewise deletes every value not at the new interval, locked and approved
+  ones too.
 - Set a Before Aggregations calculation's data interval to the cadence of its inputs **when you create it** (`cap model calculations lint` warns with `BeforeInputLongerThanInterval` when an input with Sum, Last value or None is captured less often). If you change it later, wait for settlement and re-check the values at month, quarter and year. If they don't match a recount, delete the calculation and create it again with the right interval.
+
+### Workspace periods
+
+- An input or Before Aggregations calculation uses one of the workspace's enabled reporting periods: a save with
+  another is refused (`DataIntervalNotEnabled`). An input left on a period the workspace no longer enables warns
+  until you change it; an After Aggregations calculation on such a period gets a note.
+- Choose the reporting periods when the workspace is created. Removing one later permanently deletes the input values
+  captured at it.
+
+### Fiscal year start
+
+Set the workspace's fiscal year start (first month and first day of the week) before data is captured. Changing it
+later leaves year, quarter and week values at their old dates, where they can drop out of reports.
 
 ### Fixed values: targets, limits, factors, exchange rates
 
@@ -369,10 +426,26 @@ The input value window's Trend tab (and `GET DataManagement/InputValues/Trend`) 
 
 ### Exclusions are for reporting only
 
-Org-node exclusions hide a metric in capture and reports. Narrative exclusions (`model narrative-org-node-exclusions`) work the same way: they hide the narrative at that one org node and never delete its values. The engine still calculates and aggregates every metric for every node and enabled period, so the value space has no gaps. Never use an exclusion to change what a calculation adds up.
+Org-node exclusions hide a metric in capture and reports. The engine still calculates and aggregates every metric for every node and enabled period, so the value space has no gaps and totals above an excluded org node still include it. Never use an exclusion to change what a calculation adds up.
+
+Narrative exclusions (`model narrative-org-node-exclusions`) hide the narrative at that one org node and never delete its values. Unlike metric totals, a Roll Down or Compile roll-up leaves the excluded org node out: it shows no text there, passes none of its own down, and a parent's compiled text does not list it.
+
+### Overrides and exclusions apply where they are set
+
+A metric or narrative override, and an org-node exclusion, applies only to the org node it is set on. Org nodes below it use the definition, not the parent's override or exclusion. Set each one on every org node that needs it.
+
+### One discipline pick for figures and narratives
+
+A template's disciplines and a viewer's discipline pick narrow metrics and narratives together. To show a narrative beside figures, its discipline must be in the pick.
+
+### Colours come from settings
+
+A widget's own colours win over a site's colour: the series' own colour, then the chart-wide colour, then the chart's colour list. A series split by site takes its site's colour only where the widget sets none, and a built-in colour comes last. Colours that show how a value is doing come from bands: a widget row's own ranges win, then a site override's
+bands, then the metric's.
 
 ### Unit conversions
 
+- **Multiply only:** a conversion multiplies by a factor and has no offset. For units with a different zero (°C and °F, gauge and absolute pressure), add a calculation such as `[Temp °C] * 1.8 + 32`.
 - **Both directions:** define every conversion in both directions, as two conversions on the two units.
 - **Fixed factor:** use one for physical units.
 - **Factor metric:** use one for rates that change over time, such as exchange rates.
@@ -502,20 +575,20 @@ cat <<'EOF' | cap model narratives create --json
 EOF
 ```
 
-#### Across Sites, Finer Periods and Coarser Periods
+#### Across sites, finer periods and coarser periods
 
 Three settings decide which text a site and a period show in reports. The web
-app calls them Across Sites, Finer Periods and Coarser Periods; the ids are in
+app calls them Across sites, Finer periods and Coarser periods; the ids are in
 the [enum tables](#narrative-across-sites-orgrollupmethod) above.
 
-- `orgRollUpMethod` (Across Sites): None = a site shows only its own text;
+- `orgRollUpMethod` (Across sites): None = a site shows only its own text;
   Roll Down = a site without text shows the text of the nearest site above it
   that has text; Compile = a parent shows its own text, then the text of every
   site below it, each under its path.
-- `finerPeriodMethod` (Finer Periods): Inherit = a period shorter than the
+- `finerPeriodMethod` (Finer periods): Inherit = a period shorter than the
   capture interval shows the text of the capture period it falls in; None = it
   shows no text.
-- `coarserPeriodMethod` (Coarser Periods): Latest = a period longer than the
+- `coarserPeriodMethod` (Coarser periods): Latest = a period longer than the
   capture interval shows its latest capture period with text; Compile = it
   lists each capture period's text under the period's name; None = it shows no
   text.
@@ -924,8 +997,8 @@ Inputs and calculations take three more optional fields:
   computes the metric there (see [Exclusions are for reporting only](#exclusions-are-for-reporting-only)).
 - A framework item or org node id the workspace does not have is refused.
 
-In the input and calculation workbooks (`download-excel` / `upload-excel`), the **Metric Applicability** columns
-`Framework Assignments` and `Org Node Exclusions` carry the same two lists as full paths joined with `; `. On
+In the input and calculation workbooks (`download-excel` / `upload-excel`), the **Metric applicability** columns
+`Framework assignments` and `Org node exclusions` carry the same two lists as full paths joined with `; `. On
 upload, a blank cell clears the list, a missing column keeps what is stored, and a path that is unknown or matches
 more than one item is an error for that row.
 

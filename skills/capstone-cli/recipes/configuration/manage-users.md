@@ -49,12 +49,15 @@ Edit `users.xlsx` (in Excel, or with a script). One row per person; match is on 
 - **Templates:** names in `Spreadsheet Capture Templates`, `Spreadsheet Report Templates`, `Dashboard Templates`,
   `Org Node Templates`, separated by `;`. An empty cell removes that kind; deleting the column keeps everyone's
   templates of that kind.
-- **Data permissions:** edit the `View Permissions`, `Edit Permissions`, `Data Validation Permissions`,
-  `Change Request Permissions` and `Data Owner Permissions` columns. Each entry is `Org node path | Discipline path`,
-  plus `| Level` for validation and change request levels; separate entries with `;`. A grant on a site or discipline
-  covers everything below it.
+- **Data permissions:** edit the `View Grants`, `Edit Grants`, `Data Validation Grants`, `Change Request Grants` and
+  `Data Owner Grants` columns. Each entry is `Org node path | Discipline path`, plus `| Level` for validation and change
+  request levels; separate entries with `;`. An entry gives that one site and discipline. Add ` (and below)` after a
+  path to give every site or discipline below it too, for example
+  `Mining Group (and below) | Environmental (and below)`; a download writes whole branches that way.
+- A workbook downloaded before the columns were renamed (`View Permissions` and so on) still uploads: in those columns
+  every entry gives the site and discipline and everything below them, as it did then.
 - **Do not edit or delete** the older `... Org Node Paths`, `... Discipline Paths` and `... Level` columns, and do not
-  delete a `... Permissions` column: without one, the upload rebuilds that kind from the older columns, which can grant
+  delete a `... Grants` column: without one, the upload rebuilds that kind from the older columns, which can grant
   more than before.
 - **Authorize all** grants cannot be set here; each person keeps the ones they have. Set them with
   [Change one person's access](#change-one-persons-access).
@@ -87,7 +90,7 @@ cap security users get someone@example.com
 It shows their roles, the templates selected for them, how many data permissions they have in this tenant, and which
 **Authorize all** scopes they hold (directly or through a role). `--json` lists each data permission by org node and
 discipline id only; to read them as site and discipline paths, download the workbook again and look at the person's
-`... Permissions` columns, or run `save --dry-run` on an edited file (below), which names each change by path where you may read it.
+`... Grants` columns, or run `save --dry-run` on an edited file (below), which names each change by path where you may read it.
 
 ---
 
@@ -112,7 +115,10 @@ The file is for this tenant only: its ids mean nothing in another tenant, and `s
   the shape; a new entry needs no `id`. Org node and discipline ids come from `cap masterdata org-nodes list --json`
   and `cap masterdata disciplines list --json`; level ids from `cap data lookups get change-request-validation-levels
   --json` and the `validationLevels` of `cap system tenants get <tenant> --json`, or from an entry the person already
-  has.
+  has. An entry gives that one site and discipline only: to give the sites or disciplines below it, add an entry for
+  each pair (the workbook's ` (and below)` does this for you). Start from a file you have just fetched: a file saved
+  when a grant still covered everything below it lists the parent pairs only, and saving it again removes the pairs
+  below.
 - **Authorize all:** in `user.scopePermissions`, set `isSelected` to `true` or `false`. Leave `isDirect` alone (it is
   read-only) and leave rows with `isInheritedFromRole: true` to their role.
 - **Roles, templates, profile:** edit `roles`, the `isSelected` of each template, or the name fields. Everything in the

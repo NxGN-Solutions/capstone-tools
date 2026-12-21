@@ -431,7 +431,7 @@ the background; `data_narrative_aggregation_status` shows whether it has caught 
 
 **Definition:** Controls which Org Node and Discipline pairs a user can view, edit, validate or approve. A grant is always for an org node and a discipline together; it combines with Roles, which decide which screens and commands a user can use.
 
-A grant on an org node or discipline also covers every node below it, including nodes added or moved there later. Narrative text is the exception: viewing or editing it needs a grant on the exact site and discipline.
+A grant covers its own org node and discipline pair only: a pair below it needs its own grant. Ticking a node in the grants screen or an entry marked ` (and below)` in the user workbook saves a grant for every pair below it. A site or discipline added or moved under a node later takes that parent's grants, and the nodes above it keep theirs.
 
 The kinds are View, Edit, Data Validation, Change Request Approval and **Data Owner**. Data Owner grants no access: it marks who receives Data Feed Changes notifications (a scheduled mail of the values data feeds changed or cleared), and the user still needs View or higher. The scope permission **All Data (Owner)** marks a user as Data Owner everywhere; Data Scope Unrestricted does not include it.
 

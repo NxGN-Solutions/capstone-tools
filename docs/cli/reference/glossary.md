@@ -26,7 +26,7 @@ cap model calculations list --json     # Formula-based metrics
 
 **Capstone Term:** Org Node
 
-**Definition:** A node in the organizational hierarchy representing a physical location, business unit, or reporting entity. Org Nodes form a tree structure for data aggregation.
+**Definition:** A node in the organizational hierarchy representing a physical location, business unit, or reporting entity. Org Nodes form a tree structure for data aggregation. Most screens call an org node a **site** (some labels still say Org Node), at any level of the tree: a "site" in a request or a screen means an org node.
 
 **CLI:**
 ```bash
@@ -431,7 +431,7 @@ cap templates report-templates get <id> --json
 - `narratives` and narrative scope filters - Table narrative rows: picked narratives show exactly those; with none picked, the narrative filters decide
 - `styleConfiguration` - Table semantic-HTML style contract for slots, row/column overrides, conditional formatting, and categorical color tags; `rangeStyle` (`Fill`, `Text`, `FillAndText`) sets how a value shows its range
 - `statusColumn`, `statusColumnSource` - Table status column: a mark per row from the range its value lands in (`None`, `Dot`, `RangeIcon`) and the value column it reads (`period-offset:0` latest … `period-offset:-5`, `period-summary:3:0`, `period-summary:4:0`)
-- `rowColumns`, `valuesHeader`, `dataItems[].rowCells` - Table columns for each row: up to 12 columns (`key`, `header`, `kind` Metric or Narrative, `place` BeforeValues or AfterValues) where each data row picks its own metric or narrative in `rowCells` or fills by attribute with a Metric column's `rule`, read for the latest period shown; `valuesHeader` heads the value column in place of the period's name. A report template takes the same `rowColumns` and `valuesHeader`, with the picks in `spreadsheetTemplateMetrics[].rowCells`
+- `rowColumns`, `valuesHeader`, `dataItems[].rowCells` - Table columns for each row: up to 12 columns (`key`, `header`, `kind` Metric or Narrative, `place` BeforeValues or AfterValues, and on a Metric column `showAs` Value, Bar or ValueAndBar) where each data row picks its own metric or narrative in `rowCells` or fills by attribute with a Metric column's `rule`, read for the latest period shown; `valuesHeader` heads the value column in place of the period's name. A report template takes the same `rowColumns` and `valuesHeader`, with the picks in `spreadsheetTemplateMetrics[].rowCells`
 - `dataItems[].showShare` - Table share of site: a column after the row's value with its share of the dashboard site's own figure (the Total row's), per period. One row per site with metrics in columns and metric values, and only for a metric that adds up across sites (Sum over sites, no Min or Max period total)
 - `subtitle`, TextBlock `styleConfiguration` - TextBlock-only secondary heading and bounded text-slot style contract
 - `gaugeShape`, `gaugeStartAtZero`, `gaugeMinimum`, `gaugeMaximum`, `gaugeMajorStep`, `gaugeMinorTicksPerStep`, `gaugeLogarithmic`, `gaugeShowRangeName`, `gaugeShowDistance` - Gauge-only: a Half Dial, Arc Dial or Solid dial whose scale fields mean what an XY chart's value-axis fields mean; a gauge shows one metric (one `dataItems` row) at one site, with the range it reads in and the distance to the nearest range edge under the value. Its style's `rangeColours` (`strong`, `asSet` or `custom` with a `rangeColourMap` colour per range colour family) and `rangeRoomPercent` (0 to 50, default 10) set how the metric's ranges are drawn and the room past an open outer range. An XY chart's style takes the same `rangeColours` and `rangeColourMap` (default `asSet`) for its columns and markers
@@ -579,9 +579,9 @@ managed in the web app.
 
 **Definition:** Controls which Org Node and Discipline pairs a user can view, edit, validate or approve. A grant is always for an org node and a discipline together; it combines with Roles, which decide which screens and commands a user can use.
 
-A grant on an org node or discipline also covers every node below it, including nodes added or moved there later. Narrative text is the exception: viewing or editing it needs a grant on the exact site and discipline.
+A grant covers its own org node and discipline pair only: a pair below it needs its own grant. Ticking a node in the grants screen, or an entry marked ` (and below)` in the user workbook, saves a grant for every pair below it. A site or discipline added or moved under a node later takes that parent's grants, and the nodes above it keep theirs.
 
-The kinds are View, Edit, Data Validation, Change Request Approval and **Data Owner**. Data Owner grants no access: it marks who receives Data Feed Changes notifications, and the user still needs View or higher. The scope permission **All Data (Owner)** (`nxgn.capstone.data.owner.unrestricted`) marks a user as Data Owner everywhere; Data Scope Unrestricted does not include it. API keys cannot hold either. In the user workbook (`cap security users download-excel` / `upload-excel`), marks go in the **Data Owner Permissions** column; a workbook without that column keeps existing marks.
+The kinds are View, Edit, Data Validation, Change Request Approval and **Data Owner**. Data Owner grants no access: it marks who receives Data Feed Changes notifications, and the user still needs View or higher. The scope permission **All Data (Owner)** (`nxgn.capstone.data.owner.unrestricted`) marks a user as Data Owner everywhere; Data Scope Unrestricted does not include it. API keys cannot hold either. In the user workbook (`cap security users download-excel` / `upload-excel`), marks go in the **Data Owner Grants** column; a workbook without that column keeps existing marks.
 
 Each Edit, Data Validation or Change Request Approval grant on an org node and discipline includes View there. Four "Authorize all" scopes grant one kind on every org node and discipline at once: All Data (View) (`nxgn.capstone.data.view.unrestricted`), All Data (Edit) (`nxgn.capstone.data.manage.unrestricted`), All Data Validation Levels (`nxgn.capstone.data.validation.unrestricted`) and All Change Request Validation Levels (`nxgn.capstone.data.change-request-validation.unrestricted`). Data Scope Unrestricted (`nxgn.capstone.data.scope.unrestricted`) holds all four. Only All Data (View) and All Data (Edit) open every value for viewing. `cap security users get` shows the nine Authorize all codes and whether each is granted; Data Scope Unrestricted shows as the four data codes granted. All Data (Owner) is a fifth box that only marks the user as Data Owner everywhere.
 
@@ -610,7 +610,7 @@ cap masterdata data-sources get <id> --json
 **Definition:** A scheduled export of one tenant's values to a SQL Server or PostgreSQL data warehouse, or of the day's
 values to an MQTT broker.
 
-**CLI:** No data-export commands. Set exports up in the web app (Master Data → Data Exports) or with its Excel upload.
+**CLI:** No data-export commands. Set exports up in the web app (Master data → Data exports) or with its Excel upload.
 To see who changed an export and when:
 ```bash
 cap system configuration-history list --type DataExport

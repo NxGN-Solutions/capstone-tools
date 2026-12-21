@@ -763,21 +763,20 @@ These shape the dashboard *shell* — the frame around the widgets. They are add
 
 ```json
 "header": {
-  "title": "Q3 ESG Performance",
+  "title": "ESG Performance",
   "eyebrow": "Sustainability Report",
-  "subtitle": "Consolidated group results — July to September",
+  "subtitle": "Consolidated group results for @[orgNode]",
   "badge": "Confidential",
   "style": { "titleColor": "text-primary", "headerBackgroundColor": "surface-muted" }
 }
 ```
 
-Header text takes the widget text tokens in their stored form — `[metric-guid]`, `[metric-guid]#format(M,2)` (a value in its own number format, including `text`, `number` or `text and number` for a rating on a list unit, which prints its words by default; the header has no token checks, so an unreadable format prints as written), `#trend[metric-guid]`, `@[period]`/`@[period:-1]`, `{narrative-guid}` — plus the selection tokens `@[periods]` (the selected periods as a range, e.g. "Q1–Q3 FY 26"), `@[orgNode]` and `@[interval]`. Never hard-code a period in the header; use `@[periods]` in the badge:
+Header text takes the widget text tokens in their stored form — `[metric-guid]`, `[metric-guid]#format(M,2)` (a value in its own number format, including `text`, `number` or `text and number` for a rating on a list unit, which prints its words by default; the header has no token checks, so an unreadable format prints as written), `#trend[metric-guid]`, `@[period]`/`@[period:-1]`, `{narrative-guid}` — plus the selection tokens `@[periods]` (the selected periods as a range, e.g. "Q1–Q3 FY 26"), `@[orgNode]` and `@[interval]`. Never hard-code a period in the header; leave the badge empty, the period picker shows the period. Name the site with `@[orgNode]` in the subtitle:
 
 ```json
 "header": {
-  "eyebrow": "@[orgNode] · @[interval]",
   "title": "Group ESG Overview",
-  "badge": "@[periods]"
+  "subtitle": "Environment, social and governance for @[orgNode]"
 }
 ```
 
@@ -785,9 +784,8 @@ Metric tokens in the header show the **last selected period's** value. Check wha
 
 ```bash
 cap reporting dashboards header <dashboard-template-id> --org-node <id> --periods "Q1 FY 26, Q2 FY 26, Q3 FY 26"
-# Eyebrow: Operation 2 · Quarterly
 # Title: Group ESG Overview
-# Badge: Q1–Q3 FY 26
+# Subtitle: Environment, social and governance for Operation 2
 ```
 
 **Filter region** (dashboard-level, not a tree item) styles the filter area, the filter bar inside it and the filter buttons on the bar, and positions it Above or Below the content:
@@ -852,9 +850,9 @@ Defaults already match the Capstone corporate theme, so style only with intent:
 
 - **Start from semantic color tokens** (`surface`, `surface-muted`, `text-primary`, `border`), not raw hex — they stay on-theme and accessible. Reserve hex for the deliberate brand/CI slots described in the dashboard design system.
 - **Lean on layout before style.** `nodeLayout.layoutMode: Grid` + `responsive.columns` gives clean alignment; `spacing.gap` tokens (XS–XL) keep rhythm consistent. Reach for colors/borders only after the layout reads well.
-- **Establish hierarchy with the dashboard `header`** (eyebrow → title → subtitle, plus an optional badge) instead of styling many section titles differently.
+- **Establish hierarchy with the dashboard `header`** (title → subtitle; the eyebrow and badge are optional and best left empty) instead of styling many section titles differently.
 - **No accents unless asked.** Leave the accent fields unset on the header, tab strip, sections, cards, text blocks and other widgets unless the user asks for accents on that kind of element. Then apply them only there, with one colour, side and width throughout. On the dashboard (`header.style`, `tabStrip.style`, a section's `nodeStyle`) the accent fields are `accentColor` and `accentWidth`; `accentSide` exists only on widget template styles, and a dashboard save refuses it (`UnknownField`).
-- **Keep contrast safe.** Any foreground/background pair you set should stay legible; the corporate accent is `primary #6172f3` — never the legacy `#787cf4`.
+- **Keep contrast safe.** Any foreground/background pair you set should stay legible; the corporate accent is `primary #064181` (NxGN brand blue) — never the old indigo `#6172f3` or `#787cf4`.
 - **Dashboard placement is layout-only.** `placementLayout` (width behaviour, alignment, min-height, spacing, responsive) positions a widget; the widget's frame *and* its chart/card/table internals are both owned by the widget template's own `styleConfiguration` and are not restyled from the dashboard.
 - **Use callouts sparingly** for genuine notes/warnings on a section or a Text Block placement (the only places a callout is accepted) — not as decoration.
 

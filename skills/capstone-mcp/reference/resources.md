@@ -76,7 +76,7 @@ Organization structure tree.
 Discipline (metric category) hierarchy.
 
 **Content:**
-- Every discipline the caller can see (View or Edit grants, plus the disciplines below them), with id, name and path
+- Every discipline the caller can see (View or Edit grants), with id, name and path
 - No parent ids and no level field: read the hierarchy from `path` (e.g., `Environmental->Energy->Electricity`); depth is the number of `->`
 - The discipline attribute types
 

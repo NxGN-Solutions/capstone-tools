@@ -204,10 +204,10 @@ cap <domain> <entity> list [--json]
 | Metric Attribute Types | `cap model metric-attribute-types list` | Custom metric attributes |
 | Metric Framework Nodes | `cap model metric-framework-nodes list [--framework-nodes <id>] [--search "<name>"] [--linked-only]` | One page of metrics with `isSelected` = linked to the framework node(s), or to any framework node when none is given; `--search` matches names on the server; `--metric-type` (`-t`) takes `0` (Input) or `1` (Calculation); `--discipline-nodes` narrows to disciplines; `--limit` (`-l`, default 100) and `--offset` (`-o`) pick the page; `--linked-only` lists only the linked metrics; the footer and `pagination.total` give the real total, and JSON `counts` gives both totals (`all`, `linked`); rows carry `disciplineName` and `disciplinePath` |
 | Model Org Nodes | `cap model org-nodes list` | Model exploration alias for org structure |
-| Model Disciplines | `cap model disciplines list` | Model exploration alias for discipline tree; lists only disciplines you hold a View or Edit grant on (plus the ones below them), or all with All Data (View) or All Data (Edit) |
+| Model Disciplines | `cap model disciplines list` | Model exploration alias for discipline tree; lists only disciplines you hold a View or Edit grant on, or all with All Data (View) or All Data (Edit) |
 | Model Frameworks | `cap model frameworks list` | Model exploration alias for framework tree |
 | Org Nodes | `cap masterdata org-nodes list` | Hierarchical tree |
-| Disciplines | `cap masterdata disciplines list` | Metric categories (tree); lists only disciplines you hold a View or Edit grant on (plus the ones below them), or all with All Data (View) or All Data (Edit). See [Creating And Deleting Disciplines](#creating-and-deleting-disciplines) |
+| Disciplines | `cap masterdata disciplines list` | Metric categories (tree); lists only disciplines you hold a View or Edit grant on, or all with All Data (View) or All Data (Edit). See [Creating And Deleting Disciplines](#creating-and-deleting-disciplines) |
 | Frameworks | `cap masterdata frameworks list` | Reporting standards (tree) |
 | Units | `cap masterdata units list` | Units of measure |
 | Data Sources | `cap masterdata data-sources list` | External integrations |
@@ -464,8 +464,8 @@ cap masterdata frameworks move --ids <id> --parent <new-parent-id>
 Give exactly one of `--parent` and `--top-level`. A refused move exits non-zero with the reason, for example
 `HTTP 422 A tree node cannot be moved under itself or one of its descendants.` or a 409 when the new parent already
 has a node with that name. Moving a site recalculates totals and narrative roll-ups for the whole workspace, and
-access granted on a site follows the sites moved under it. Moving a discipline works the same way for access: a grant
-on the new parent now covers the moved disciplines, and a grant on the old parent no longer does.
+everyone with access to the new parent gets access to the moved sites. Moving a discipline works the same way for
+access. Access already given on the moved nodes stays.
 
 ### Creating And Deleting Disciplines
 
@@ -486,7 +486,7 @@ cap masterdata disciplines create --file water.json --json
 
 Leave out `parent` for a top-level discipline (`"path": "Water"`). To change a discipline, edit its `get --json`
 output and pass it to `save`: it prints every field `save` takes, `parent` as `{ "id", "name" }` included. Optional fields are `icon`, `backgroundColor` (a
-palette colour or a hex such as `#6172F3`) and `attributeValues` (see below). Names must be unique under their parent.
+palette colour or a hex such as `#064181`) and `attributeValues` (see below). Names must be unique under their parent.
 
 - **Names can't contain `<`, `>`, `;`, tabs or line breaks.** This holds for every name in Capstone. Workbooks use
   `;` to separate values in one cell, and `->` (refused through its `>`) joins names into a path. `create`, `save` and
@@ -817,13 +817,15 @@ cap reporting dashboards get-insights <dashboard-template-id> <layout-node-id> -
 # carries it as emptyReason {id, name}:
 #   NoWidgets      the section's scope holds no widgets to read (no AI request)
 #   NoData         no figures for this selection (no AI request)
-#   NothingPassed  the AI answered, but none of its statements matched the figures
+#   NothingPassed  the AI answered, but none of its statements matched the figures, or its answer could not be read
+#   NoPattern      the AI read the figures and found no pattern worth saying; nothing was thrown out
 #   NoShownKinds   statements passed, but none of the kinds the summary shows
 #   TooManyFigures it reads more figures than one AI request takes and has no pattern to send instead, or a
 #                  progress table has more values than it can count (no AI request): choose fewer periods or a
 #                  smaller site. A large section with patterns is answered from its strongest patterns.
 # An answer is reused for the same figures. --refresh asks the AI again only when the reused answer kept nothing
-# (NothingPassed); an answer with insights is returned unchanged, without a new AI request.
+# (NothingPassed); an answer with insights, or one where no pattern stood out (NoPattern), is returned unchanged,
+# without a new AI request.
 
 # Dashboard header resolved for a selection (eyebrow, title, subtitle, badge + token warnings)
 cap reporting dashboards header <dashboard-template-id> --org-node <id> --periods "Q1 FY 26, Q2 FY 26" [--data-interval quarter] [--json]
@@ -1498,8 +1500,12 @@ and `Show Year Column`; a missing column means false.
 
 A Value report template may set `rowColumns` (up to 12 columns for each row, the
 table widget's shape: `key`, `header`, `kind` Metric or Narrative, `place`
-BeforeValues or AfterValues, and on a Metric column an optional `rule` that fills
-each row by attribute), each listed metric's picks in
+BeforeValues or AfterValues, and on a Metric column an optional `showAs` Value
+0, Bar 1 or ValueAndBar 2, drawn as on the table widget with one scale across
+the whole report when the rows can share one (one unit, ends within ten times of
+each other; otherwise each row on its own scale); a column sent without `showAs`
+keeps its stored choice; and an optional `rule` that fills each row by attribute), each
+listed metric's picks in
 `spreadsheetTemplateMetrics[].rowCells`, and `valuesHeader`. A metric's own pick
 wins over the rule; cells read the latest picked period at the row's site. They
 need metrics on rows (`ReportRowColumnsNeedMetricRows`), periods on columns
@@ -1512,12 +1518,14 @@ under Report codes (`ReportRowColumnsTooMany`, `ReportRowColumnKeyInvalid`,
 `ReportRowColumnHeaderRequired`, `ReportValuesHeaderTooLong`,
 `ReportRowCellNeedsOnePick`, `ReportRowCellUnknownColumn`,
 `ReportRowCellKindMismatch`, `ReportRowColumnRuleNeedsMetricKind`,
-`ReportRowColumnRuleSameType`, `ReportRowColumnRuleUnknownAttribute`, and
+`ReportRowColumnRuleSameType`, `ReportRowColumnRuleUnknownAttribute`,
+`ReportRowColumnBarNeedsMetric` for a bar on a Narrative column, and
 `ReportRowCellPickUnknown` for a metric or narrative this workspace doesn't
 have); a capture template refuses `rowCells` (`RowCellsNeedReportTemplate`).
 `templates report-templates get` prints `Columns For Each Row`
 (for example `Target (metric, before values, by attribute); Note (narrative,
-after values)`) and `Values Header`. Excel columns: `Row Columns`, `Values
+after values); Plan (metric, after values, value and bar)`; a column shown as Value
+names no show-as) and `Values Header`. Excel columns: `Row Columns`, `Values
 Header` and, per metric, `Row Cells`; a missing column keeps the stored ones.
 
 A completion template may set `completionBands`: bands as a metric's `bands`
@@ -1675,7 +1683,7 @@ or missing columns is name order.
 
 `icon`, `backgroundColor` and `image` (optional) are the template's gallery card
 look, set as on a site: an icon class (`fa-solid fa-leaf`), a palette colour or
-a hex (`success`, `#6172F3`), and `{ "type", "fileName", "data" }` with the
+a hex (`success`, `#064181`), and `{ "type", "fileName", "data" }` with the
 image as base64. A new image must be a PNG, JPEG, GIF or WebP of 24 KB or less;
 a colour or image saved before that rule keeps saving unchanged. An image with
 empty `data` but its `fileName` keeps the stored image. `save` replaces the
@@ -3630,7 +3638,7 @@ org node and discipline reach, as the rule editor's recipient preview does.
 Each person has `userId`, `name`, `email`, `timeZoneId` and `access`, which
 says why they are included: an "Authorize all" scope such as `All data`,
 `All capture` or `All validation` (with ` (role)` when it comes through a
-role), or `Granted: <org node> · <discipline> · <level>` for the data
+role), or `Granted: <org node>, <discipline>, <level>` for the data
 permission that covers the rule's org node and discipline. An AI Provider rule
 is about the tenant itself, so it reaches the tenant's administrators (System
 Manage) instead. This is who **can** receive the rule, not who a run emails:
@@ -3811,13 +3819,14 @@ Users not in the workbook are not changed. The default tenant of every row becom
 | `Default Language` | Required. A language code, as `cap auth languages` lists |
 | `Roles` | Required. Role names separated by `;`. They replace the user's roles; roles you may not assign are kept. A blank cell removes every role, and a user with no role cannot sign in to this tenant |
 | `Spreadsheet Capture Templates`, `Spreadsheet Report Templates`, `Dashboard Templates`, `Org Node Templates` | Template names separated by `;`. A missing column keeps the user's templates of that kind; an empty cell removes them |
-| `View Permissions`, `Edit Permissions` | `Org node path \| Discipline path` entries separated by `;` |
-| `Data Validation Permissions`, `Change Request Permissions` | `Org node path \| Discipline path \| Level` entries separated by `;` |
-| `Data Owner Permissions` | `Org node path \| Discipline path` entries. A workbook without this column keeps existing Data Owner marks |
-| `View Org Node Paths` and the other `... Paths` and `... Level` columns | Older format. Ignored while the matching `... Permissions` column is present; the download writes both |
+| `View Grants`, `Edit Grants` | `Org node path \| Discipline path` entries separated by `;`. An entry is that one pair; ` (and below)` after a path adds every node below it |
+| `Data Validation Grants`, `Change Request Grants` | `Org node path \| Discipline path \| Level` entries separated by `;`, with ` (and below)` as above |
+| `Data Owner Grants` | `Org node path \| Discipline path` entries. A workbook without this column keeps existing Data Owner marks |
+| `View Permissions` and the other `... Permissions` columns | Headers of workbooks downloaded before the rename. Read only when the matching `... Grants` column is missing; every entry means the pair and everything below it |
+| `View Org Node Paths` and the other `... Paths` and `... Level` columns | Older format. Ignored while the matching `... Grants` column is present; the download writes both |
 
 A missing required column rejects the whole file. To keep a kind of data permission as it is, leave its columns as
-downloaded. When a `View`, `Edit`, `Data Validation` or `Change Request Permissions` column is left out, the upload
+downloaded. When a `View`, `Edit`, `Data Validation` or `Change Request Grants` column is left out, the upload
 rebuilds that kind from the older columns, pairing every listed org node with every listed discipline, which can grant
 more than before. The **Authorize all** scopes cannot be set from Excel; a user keeps the ones they have. Set them
 with `save`.
@@ -4361,7 +4370,7 @@ This table is a high-level availability summary only.
 | `masterdata` | org-nodes, disciplines, frameworks, units, data-sources | ✅ Available |
 | `masterdata` | Excel commands for above entities | ✅ Available |
 | `masterdata` | discipline-attribute-types, framework-attribute-types, org-node-attribute-types | ✅ Available |
-| `masterdata` | data-exports | Not in the CLI: use the web app (Master Data → Data Exports) or its Excel upload |
+| `masterdata` | data-exports | Not in the CLI: use the web app (Master data → Data exports) or its Excel upload |
 | `templates` | All CRUD + Excel, schema/sample helpers, dashboard audit/rename | ✅ Available |
 | `data` | availability, lookups, time-periods, recalculation, narrative-aggregation, integration, input-values, narrative-values, change-requests, changes, data-lock, bulk-validation | ✅ Available |
 | `reporting` | computed-values, dashboards, widgets | ✅ Available |

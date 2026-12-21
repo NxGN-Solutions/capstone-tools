@@ -139,8 +139,8 @@ cap masterdata org-nodes move --ids <id> --top-level --json
 
 - All listed org nodes move, or none: a move under the node itself or one of its own children fails with HTTP 422,
   and a parent that already has an org node with the same name fails with HTTP 409.
-- Captured data moves with the org node. Totals and narrative roll-ups recalculate for the whole workspace, and data
-  access follows the new parent.
+- Captured data moves with the org node. Totals and narrative roll-ups recalculate for the whole workspace, and people
+  with access to the new parent get access to the moved org nodes; access already given stays.
 
 **Confirm with the user first** when the org nodes hold data: "Moving Operation 3 under Northern Region changes the
 Northern and Southern totals and who can see Operation 3's data. Proceed?"

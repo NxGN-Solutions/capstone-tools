@@ -77,7 +77,7 @@ filter (`showOrgNodeFilter: false`) must resolve to exactly one site.
 | Viewers regroup by site or discipline | `showDataGroupingFilter: true`, `allowedDataGroupingLevels: [{ "id": 1 }, { "id": 2 }]` |
 | Report: sites ordered by a figure | `rowOrder: { "metric": { "id": "..." }, "timePeriodOffset": 0, "highestFirst": true }` (site rows, no discipline or framework level above them) |
 | Report or table: each quarter and year after its months | `showQuarterColumn: true`, `showYearColumn: true` (Value, periods as columns; a table also needs metric values and no Against target) |
-| Report: each row's target and comment beside its value | `rowColumns: [{ "key": "target", "header": "Target", "kind": { "id": 0 }, "place": { "id": 0 }, "rule": { ... } }]`, picks in `spreadsheetTemplateMetrics[].rowCells`, `valuesHeader: "Daily Production"` (Value, metrics as rows, periods as columns, no level on columns) |
+| Report: each row's target and comment beside its value | `rowColumns: [{ "key": "target", "header": "Target", "kind": { "id": 0 }, "place": { "id": 0 }, "showAs": { "id": 2 }, "rule": { ... } }]` (`showAs` on a Metric column: 0 Value, 1 Bar, 2 Value and bar), picks in `spreadsheetTemplateMetrics[].rowCells`, `valuesHeader: "Daily Production"` (Value, metrics as rows, periods as columns, no level on columns) |
 
 Default to metrics as rows (`showMetricsInColumns: false`). With many metrics, columns make the grid too wide to
 use; keep metrics as columns for a small KPI set where the grid stays narrow, such as one period and a handful of

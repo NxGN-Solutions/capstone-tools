@@ -306,7 +306,7 @@ When analyzing retrieved data, use these techniques based on the user's question
 | Integration status | Yes | `data_integration_status`: which data sources and exports failed or are overdue; the log is web and CLI only |
 | Reporting (Dashboard data, Widget data) | Yes | CSV + visualization |
 | People to follow up | Yes | `reporting_completion_followUps`: who is late with capture or validation |
-| My work, change requests | Yes | `data_myWork` (sheets waiting for me per gallery), `data_changeRequests_list` (views and tab counts) |
+| My work, change requests | Yes | `data_myWork` (sheets waiting for me per gallery), `data_changeRequests_list` (views and their counts) |
 | Workspace health | Yes | `data_recalculation_status`, `data_narrative_aggregation_status`, `data_integration_status` (imports and exports), `notifications_deliveryLog_summary` (failed emails) |
 | MCP Apps (Dashboard render, Widget charts, AI Summary) | Yes | Interactive HTML in conversation |
 | Templates (List + Get for widget, dashboard, capture and report templates) | Yes | Create, save and delete widget, report and dashboard templates; lint widget and dashboard templates; preview widget templates |

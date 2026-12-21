@@ -122,7 +122,7 @@ colours only.
 
 `trend.shape` is `"Plain"` (the default when absent: the arrow and word in the
 text) or `"Pill"`: a small chip in the reading's colours that always names the
-direction, and the reading when the ranges give one ("Down · Good"), whatever
+direction, and the reading when the ranges give one ("Down, Good"), whatever
 `showLabel` says. A pill ignores the trend's own colour, fill, border and
 radius. It turns grey, keeping its words, when the ranges give no verdict,
 under `colorBy: "Direction"`, and when the viewer turns formatting off.

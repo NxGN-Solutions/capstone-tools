@@ -379,7 +379,10 @@ that interval, for the whole quarter or year even when only part of it was picke
 A report template with columns for each row prints them after the values as a second table: one line per metric row
 (the cells read one period, so they don't repeat per period), Org Node, Metric, then each column by its header, the
 columns before the values first. A row with nothing in a column prints it empty. The values header is in `--json`
-output only (`valuesHeader`); the table keeps the period's name.
+output only (`valuesHeader`); the table keeps the period's name. A column shown as a bar prints each row's figure; when
+every row of the report shares one bar scale its header carries the scale's ends (`Plan: 0 – 1500`), as on screen.
+In `--json` the column's `showAs`, `shareScale`, `scaleMin` and `scaleMax`, and each cell's `scale`, `spans` and
+`targets`, carry the bar.
 
 ```text
 Columns for each row read 16 Dec 2026.
@@ -793,21 +796,21 @@ value of the column attribute. With the widget's formatting on, rows and columns
 out, as on the dashboard, and a line names them:
 
 ```text
-Not shown, all clear: Site C, Site D · Water, Waste.
+Not shown, all clear: Site C, Site D, Water, Waste.
 ```
 
 When nothing is off target the line reads `Every <row attribute> and <column attribute> is all clear for <period>.`
 With formatting off every value prints and there is no line. Metrics that carry no value of one of the two attributes
 have no cell; the CLI says how many (`2 metric(s) carry no value of one of the matrix's attributes, so have no cell.`).
 `--json` returns every row and column; the `matrix` block holds `rowHeader` and `columnHeader` (the two attribute
-names), `periodName` (the combined periods, such as `Jan 2026 – Mar 2026 · Average`), `allClearRowKeys` and
+names), `periodName` (the combined periods, such as `Jan 2026 – Mar 2026, Average`), `allClearRowKeys` and
 `allClearColumnKeys` (what the text output and the dashboard hide with formatting on) and `metricsLeftOut`.
 
 A list table that shows only rows off target (`showOnlyOffTarget`) prints only those rows, then a line naming the first
 five all-clear rows it left out:
 
 ```text
-Not shown, all clear: Site B · Site C · Site D · Site E · Site F and 2 more.
+Not shown, all clear: Site B, Site C, Site D, Site E, Site F and 2 more.
 ```
 
 When every row is all clear it prints `Every row is all clear for <period>.` instead of the table. With the widget's
@@ -861,7 +864,7 @@ Columns for each row read 13 Nov 2026.
 ```
 
 A column shown as Bar or Value and bar prints its figure too: the command line draws no bars. When every row's bar
-shares one scale the header names it, for example `% of target · 0 – 150`.
+shares one scale the header names it, for example `% of target: 0 – 150`.
 
 `--json` carries them in `rowColumns`: `periodName`, `columns[]` (`key`, `header`, `kind`, `place`, `showAs`,
 `shareScale` (true when every row's bar shares one scale) and then `scaleMin` and `scaleMax`; before-values columns

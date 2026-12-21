@@ -44,7 +44,7 @@ cap security users get you@example.com --json | jq '.user.roles'
 ```
 
 Pick a role whose permissions you all hold yourself; one of your own roles always works. A role that grants a permission
-you lack is refused. Without `Security.View` you cannot read users: create the key on the web **API Keys** screen,
+you lack is refused. Without `Security.View` you cannot read users: create the key on the web **API keys** screen,
 which lists the roles you may give by name, or ask an administrator for the role id.
 
 ### Step 2a: Create
@@ -99,6 +99,9 @@ cap auth apikey create \
   - `permissionType` is `View`, `Edit`, `DataValidation` or `ChangeRequestApproval`.
   - The last two take their approval level as `dataValidationLevelId` or `changeRequestValidationLevelId`.
   - Org node and discipline ids come from `cap masterdata org-nodes list` and `cap masterdata disciplines list`.
+  - An entry gives that one site and discipline only: to give the sites or disciplines below it, add an entry for each
+    pair. A grants file saved when a grant still covered everything below it lists the parent pairs only: fetch the
+    key's grants again before reusing it.
 - **Templates:** ids come from `cap templates capture-templates list`, `report-templates list`,
   `dashboard-templates list` and `org-node-templates list`. A template that is not active in this tenant is refused.
 - **Scopes:** `scopePermissions` are the **Authorize all** codes, as `cap security users get --json` lists them under

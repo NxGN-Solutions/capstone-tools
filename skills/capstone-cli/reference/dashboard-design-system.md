@@ -48,7 +48,7 @@ corporate identity and derive the brand hue from it:
   published brand guide. Pick the **one dominant hue** (not a gradient, not
   the full palette).
 - If the client has no usable CI (or the hue fails contrast — see below),
-  fall back to the platform primary `#6172f3` and say so.
+  fall back to the platform primary `#064181` (NxGN brand blue) and say so.
 
 ### The four derived roles
 
@@ -96,7 +96,7 @@ table together.
 
 | Token | Category | Light hex | CSS variable | Status | Role |
 |-------|----------|-----------|--------------|--------|------|
-| `primary` | Brand | `#6172f3` | `--cap-color-primary` | Canonical | Platform brand / emphasis |
+| `primary` | Brand | `#064181` | `--cap-color-primary` | Canonical | Platform brand / emphasis |
 | `secondary` | Brand | `#475467` | `--cap-color-secondary` | Canonical | Secondary emphasis |
 | `chrome` | Brand | `#313a46` | `--cap-color-chrome` | Canonical | Dark chrome surfaces (headers, bands) |
 | `success` | Status | `#027a48` | `--cap-color-success` | Canonical | Positive state |
@@ -183,19 +183,21 @@ the back link.
 
 ### Header — the branded panel
 
-The header is the **only large branded surface** on the dashboard. Use all
-four text slots; they establish hierarchy so section titles don't have to.
+The header is the **only large branded surface** on the dashboard. The title
+and subtitle are the header; they establish hierarchy so section titles don't
+have to. Leave the eyebrow and the badge empty by default: the site and period
+pickers already show the site and the period.
 
 | Slot | Content pattern | Example |
 |------|-----------------|---------|
-| `eyebrow` | Domain / portfolio descriptor | "Multifamily construction portfolio" |
 | `title` | Dashboard name in client language | "Redux Construction WIP Review" |
-| `subtitle` | Cadence + data source | "Monthly WIP close \| Source: Procore workbook extract" |
-| `badge` | Audience / purpose, or the selected periods | "Executive finance review", `@[periods]` |
+| `subtitle` | One plain sentence: what the dashboard covers, for whom | "Construction work in progress for @[orgNode]" |
+| `eyebrow` | Optional; empty by default | — |
+| `badge` | Optional; empty by default (never the period: the period picker shows it) | — |
 
 ```json
 {
-  "title": "…", "eyebrow": "…", "subtitle": "…", "badge": "…",
+  "title": "…", "subtitle": "…",
   "style": {
     "backgroundColor": "⟨brand-deep⟩",
     "headerBackgroundColor": "⟨brand-deep⟩",
@@ -269,8 +271,9 @@ suggestion):
 | 03 | Drilldown | "Which items exactly?" | 1-column tables |
 | 04 | Narrative | "What do we conclude / do?" | 1-column text / AI summary |
 
-Name sections with a numeric prefix (`01 Executive WIP Snapshot`) so ordering
-survives roundtrips and is self-evident in JSON.
+Section order comes from each node's `sortOrder`, never from its name, so
+name sections in plain words (`Executive WIP snapshot`) without a number
+prefix; the step numbers above are for this guide only.
 
 **Every section uses this exact recipe** — the only variables are `columns`
 (4 / 2 / 1) and gap (`M` everywhere, `S` for the narrative closer):
@@ -372,19 +375,19 @@ row, the default: the section starts a new row below the widgets before it.
 
 ```json
 [
-  { "name": "02 Risk snapshot", "path": "02 Risk snapshot", "isWidget": false,
+  { "name": "Risk snapshot", "path": "Risk snapshot", "isWidget": false,
     "nodeLayout": { "layoutMode": { "id": 2, "name": "Grid" }, "responsive": { "columns": 4 } } },
-  { "path": "02 Risk snapshot->Residual rating", "parent": { "path": "02 Risk snapshot" }, "isWidget": true,
+  { "path": "Risk snapshot->Residual rating", "parent": { "path": "Risk snapshot" }, "isWidget": true,
     "sortOrder": 1, "widgetSize": { "id": 4, "name": "75%" } },
-  { "name": "Snapshot cards", "path": "02 Risk snapshot->Snapshot cards", "parent": { "path": "02 Risk snapshot" },
+  { "name": "Snapshot cards", "path": "Risk snapshot->Snapshot cards", "parent": { "path": "Risk snapshot" },
     "isWidget": false, "sortOrder": 2,
     "nodeLayout": {
       "width": { "id": 0, "name": "QuarterScreen" },
       "layoutMode": { "id": 5, "name": "Column" },
       "headerBehavior": { "id": 2, "name": "Hidden" } } },
-  { "path": "02 Risk snapshot->Snapshot cards->Highest residual risks", "parent": { "path": "02 Risk snapshot->Snapshot cards" },
+  { "path": "Risk snapshot->Snapshot cards->Highest residual risks", "parent": { "path": "Risk snapshot->Snapshot cards" },
     "isWidget": true, "sortOrder": 1 },
-  { "path": "02 Risk snapshot->Snapshot cards->Mitigation progress", "parent": { "path": "02 Risk snapshot->Snapshot cards" },
+  { "path": "Risk snapshot->Snapshot cards->Mitigation progress", "parent": { "path": "Risk snapshot->Snapshot cards" },
     "isWidget": true, "sortOrder": 2 }
 ]
 ```
@@ -584,7 +587,7 @@ data item — axis label text is the axis `name` (put the unit there:
 ```
 
 Author bands on the metric (or a static `dataItems[].bands[]` override), not on
-table style. A typical Red · Amber · Green override:
+table style. A typical Red, Amber, Green override:
 
 ```json
 "bands": [
@@ -726,9 +729,11 @@ A dashboard that passes Layers 1–5 is *consistent*. These gates make it
 1. **Client language only.** Every visible string (titles, subtitles,
    footnotes, section names) is in the audience's professional vocabulary.
    Zero modeler jargon: no "projection", "lens", "child node",
-   "after-aggregation", "org node".
-2. **No hardcoded periods.** Use `@[period]` tokens in titles and footnotes,
-   and `@[periods]` in the header badge; the filter drives the text.
+   "after-aggregation", "org node". Separate items with commas or words,
+   never a middle dot ("Energy, emissions and renewables").
+2. **No hardcoded periods.** Use `@[period]` tokens in titles and footnotes
+   ("Air quality for @[period]"); leave the badge empty, the period picker
+   shows the period. The filter drives the text.
 3. **One explanation per widget.** A footnote or description explains
    derivation once — no duplicated sentences across widgets.
 4. **Exceptions, not wallpaper.** Conditional formatting thresholds tuned so

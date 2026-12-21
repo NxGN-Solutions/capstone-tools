@@ -107,7 +107,7 @@ cap reporting widgets table <widget-template-id> \
 > **Note:** Type-specific commands use `--org-nodes` (plural, comma-separated); the `get-data` command uses `--org-node` (singular). `--data-interval` is optional for all of them, with the interval rule above.
 > XY chart JSON includes `categoryAxes`, `valueAxes`, `chartSeries[].renderConfig`, authorized `chartSeries[].metricMetadata`, `styleMetadata`, `diagnostics`, `warnings`, and `noData`; use those fields to verify rendered chart behavior instead of parsing series titles.
 >
-> A Static XY chart whose series end at different offsets (a comparison series, such as the same quarters a year earlier) lays them over each other: `categoryAxes[0].categoryValues` then reads `Q1 FY 26 · Q1 FY 25`, and the comparison series' value at that category is its Q1 FY 25 value.
+> A Static XY chart whose series end at different offsets (a comparison series, such as the same quarters a year earlier) lays them over each other: `categoryAxes[0].categoryValues` then reads `Q1 FY 26 vs Q1 FY 25`, and the comparison series' value at that category is its Q1 FY 25 value.
 
 #### Gauge
 
@@ -136,7 +136,7 @@ unit". Warnings name each metric with no value for the period. `get-data` refuse
 
 A matrix table places each metric by its row and column attribute values. With the widget's formatting on, the text
 output leaves out the rows and columns with nothing off target (no Watch or Bad value), as the dashboard does, and ends
-with a line naming them: `Not shown, all clear: Site C · Water.` If every cell is clear it says `Every <row> and
+with a line naming them: `Not shown, all clear: Site C, Water.` If every cell is clear it says `Every <row> and
 <column> is all clear for <period>.` To see every value, use `--json` (it holds every row and column). A line such as
 `2 metric(s) carry no value of one of the matrix's attributes, so have no cell.` means those metrics need the attribute
 values set before they can appear.

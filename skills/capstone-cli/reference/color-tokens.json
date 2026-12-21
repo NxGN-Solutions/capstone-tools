@@ -4,7 +4,7 @@
     {
       "name": "primary",
       "role": "Platform brand / emphasis",
-      "lightHex": "#6172f3",
+      "lightHex": "#064181",
       "darkHex": null,
       "cssVariable": "--cap-color-primary",
       "category": "Brand",
